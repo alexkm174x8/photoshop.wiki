@@ -1,0 +1,271 @@
+# OpenMP — Integración Numérica: Determinación del número óptimo de threads
+
+## Descripción del problema
+
+La integración numérica por el método de Riemann aproxima el área bajo una curva dividiendo el intervalo en `N` subintervalos (pasos) y sumando las áreas de los rectángulos resultantes. A mayor número de pasos, mayor precisión en la aproximación de π.
+
+Con OpenMP, esta suma se paraleliza distribuyendo los pasos entre múltiples threads. El objetivo de este experimento es determinar el **número óptimo de threads** para minimizar el tiempo de ejecución en distintos equipos.
+
+El valor calculado converge a:
+
+```
+π ≈ 3.14159265358979...
+```
+
+---
+
+## Especificaciones de los equipos
+
+<table>
+  <thead>
+    <tr>
+      <th>Integrante</th>
+      <th>SO</th>
+      <th>Procesador</th>
+      <th>Cores</th>
+      <th>Threads</th>
+      <th>Frecuencia</th>
+      <th>RAM</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Alejandro</td>
+      <td>macOS</td>
+      <td>Apple M4</td>
+      <td>10</td>
+      <td>10</td>
+      <td>1.811 GHz</td>
+      <td>16 GB</td>
+    </tr>
+    <tr>
+      <td>Estefanía</td>
+      <td>Windows</td>
+      <td>Intel Core i7 11th Gen</td>
+      <td>4</td>
+      <td>8</td>
+      <td>3.3 GHz</td>
+      <td>32 GB</td>
+    </tr>
+    <tr>
+      <td>Miranda</td>
+      <td>macOS</td>
+      <td>Apple M1</td>
+      <td>8</td>
+      <td>8</td>
+      <td>1.295 GHz</td>
+      <td>8 GB</td>
+    </tr>
+    <tr>
+      <td>Sofía</td>
+      <td>macOS</td>
+      <td>Apple M2</td>
+      <td>8</td>
+      <td>8</td>
+      <td>1.157 GHz</td>
+      <td>8 GB</td>
+    </tr>
+  </tbody>
+</table>
+
+---
+
+## Resultados experimentales
+
+### Alejandro — Apple M4 · 10 cores · 1×10¹¹ pasos
+
+<table>
+  <thead>
+    <tr><th>Threads</th><th>π calculado</th><th>Tiempo (s)</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>10</td><td>3.14159265358942</td><td>12.870</td></tr>
+    <tr><td>20</td><td>3.14159265358977</td><td>12.078</td></tr>
+    <tr><td>30</td><td>3.14159265358976</td><td>12.186</td></tr>
+    <tr><td>40</td><td>3.14159265358976</td><td>12.178</td></tr>
+    <tr><td>50</td><td>3.14159265358979</td><td>12.222</td></tr>
+    <tr><td>60</td><td>3.14159265358979</td><td>12.192</td></tr>
+    <tr><td>70</td><td>3.14159265358979</td><td>12.264</td></tr>
+    <tr><td>80</td><td>3.14159265358979</td><td>12.548</td></tr>
+    <tr><td>90</td><td>3.14159265358979</td><td>12.228</td></tr>
+    <tr><td>100</td><td>3.14159265358979</td><td>13.494</td></tr>
+  </tbody>
+</table>
+
+**Thread óptimo: 20** — tiempo mínimo de 12.078 s. Los tiempos son muy estables en todo el rango porque el volumen de cómputo (1×10¹¹ pasos) domina sobre el overhead de sincronización.
+
+---
+
+### Estefanía — Intel Core i7 11th Gen · 4 cores · 8 threads lógicos · 1×10⁹ pasos
+
+<table>
+  <thead>
+    <tr><th>Threads</th><th>π calculado</th><th>Tiempo (s)</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>10</td><td>3.14159265358983</td><td>28.824</td></tr>
+    <tr><td>20</td><td>3.14159265358986</td><td>18.599</td></tr>
+    <tr><td>30</td><td>3.14159265358984</td><td>15.342</td></tr>
+    <tr><td>40</td><td>3.14159265358977</td><td>11.579</td></tr>
+    <tr><td>50</td><td>3.14159265358979</td><td>10.042</td></tr>
+    <tr><td>60</td><td>3.14159265358979</td><td>7.895</td></tr>
+    <tr><td>70</td><td>3.14159265358981</td><td>7.200</td></tr>
+    <tr><td>80</td><td>3.14159265358983</td><td>6.901</td></tr>
+    <tr><td>90</td><td>3.14159265358981</td><td>6.261</td></tr>
+    <tr><td>100</td><td>3.14159265358980</td><td>7.403</td></tr>
+    <tr><td>110</td><td>3.14159265358980</td><td>6.296</td></tr>
+    <tr><td>120</td><td>3.14159265358979</td><td>6.255</td></tr>
+  </tbody>
+</table>
+
+**Thread óptimo: 90** — tiempo mínimo de 6.261 s. La mejora es la más pronunciada del grupo (~78% de reducción), gracias al Hyper-Threading de Intel.
+
+---
+
+### Miranda — Apple M1 · 8 cores · 3×10⁹ pasos
+
+<table>
+  <thead>
+    <tr><th>Threads</th><th>π calculado</th><th>Tiempo (s)</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>10</td><td>3.14159265358981</td><td>6.283</td></tr>
+    <tr><td>20</td><td>3.14159265358979</td><td>4.582</td></tr>
+    <tr><td>30</td><td>3.14159265358979</td><td>4.371</td></tr>
+    <tr><td>40</td><td>3.14159265358979</td><td>3.624</td></tr>
+    <tr><td>50</td><td>3.14159265358979</td><td>3.330</td></tr>
+    <tr><td>60</td><td>3.14159265358981</td><td>3.121</td></tr>
+    <tr><td>70</td><td>3.14159265358982</td><td>2.967</td></tr>
+    <tr><td>80</td><td>3.14159265358983</td><td>2.884</td></tr>
+    <tr><td>90</td><td>3.14159265358982</td><td>2.772</td></tr>
+    <tr><td>100</td><td>3.14159265358983</td><td>2.739</td></tr>
+  </tbody>
+</table>
+
+**Thread óptimo: 100** — tiempo mínimo de 2.739 s. A pesar de tener 8 cores físicos, el M1 sigue mejorando progresivamente, lo que indica que su scheduler maneja bien la sobresuscripción en cargas de cómputo puro.
+
+---
+
+### Sofía — Apple M2 · 8 cores · 8×10⁹ pasos
+
+<table>
+  <thead>
+    <tr><th>Threads</th><th>π calculado</th><th>Tiempo (s)</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>10</td><td>3.14159265358978</td><td>9.357</td></tr>
+    <tr><td>20</td><td>3.14159265358975</td><td>8.094</td></tr>
+    <tr><td>30</td><td>3.14159265358979</td><td>7.642</td></tr>
+    <tr><td>40</td><td>3.14159265358979</td><td>7.228</td></tr>
+    <tr><td>50</td><td>3.14159265358977</td><td>6.923</td></tr>
+    <tr><td>60</td><td>3.14159265358977</td><td>6.802</td></tr>
+    <tr><td>70</td><td>3.14159265358977</td><td>6.763</td></tr>
+    <tr><td>80</td><td>3.14159265358978</td><td>6.528</td></tr>
+    <tr><td>90</td><td>3.14159265358979</td><td>6.330</td></tr>
+    <tr><td>100</td><td>3.14159265358979</td><td>6.241</td></tr>
+  </tbody>
+</table>
+
+**Thread óptimo: 100** — tiempo mínimo de 6.241 s. Comportamiento similar al M1, con mejora sostenida en todo el rango probado.
+
+---
+
+## Gráfica comparativa: threads vs tiempo de ejecución
+
+> **Nota:** Cada integrante usó un número de pasos distinto, por lo que los tiempos absolutos no son directamente comparables entre equipos. La gráfica muestra la tendencia de escalabilidad de cada equipo.
+
+![Gráfica threads vs tiempo](./grafica_threads_tiempo.png)
+
+---
+
+## Análisis comparativo
+
+<table>
+  <thead>
+    <tr>
+      <th>Integrante</th>
+      <th>Cores físicos</th>
+      <th>Threads probados</th>
+      <th>Thread óptimo</th>
+      <th>Tiempo mínimo</th>
+      <th>Reducción vs 10 threads</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Alejandro</td>
+      <td>10</td>
+      <td>10–100</td>
+      <td>20</td>
+      <td>12.078 s</td>
+      <td>~6%</td>
+    </tr>
+    <tr>
+      <td>Estefanía</td>
+      <td>4 (8 lógicos)</td>
+      <td>10–120</td>
+      <td>90</td>
+      <td>6.261 s</td>
+      <td>~78%</td>
+    </tr>
+    <tr>
+      <td>Miranda</td>
+      <td>8</td>
+      <td>10–100</td>
+      <td>100</td>
+      <td>2.739 s</td>
+      <td>~56%</td>
+    </tr>
+    <tr>
+      <td>Sofía</td>
+      <td>8</td>
+      <td>10–100</td>
+      <td>100</td>
+      <td>6.241 s</td>
+      <td>~33%</td>
+    </tr>
+  </tbody>
+</table>
+
+**Observaciones:**
+
+- **Estefanía** presenta la mayor mejora relativa gracias al Hyper-Threading de Intel: la CPU puede ejecutar dos threads por core físico simultáneamente, lo que permite escalar más allá de los 4 cores físicos.
+- **Miranda y Sofía** (M1 y M2) muestran mejora sostenida y suave hasta 100 threads, consistente con la arquitectura de eficiencia energética de Apple Silicon.
+- **Alejandro** (M4) mantiene tiempos muy estables. Con 1×10¹¹ pasos el trabajo por thread es tan grande que el overhead de gestión es despreciable y el cuello de botella es el cómputo puro.
+- En todos los equipos, usar más threads que cores físicos **sí produce mejoras**, lo que indica que OpenMP y el SO distribuyen eficientemente la carga.
+
+---
+
+## Evidencia de ejecución paralela
+
+### Estefanía — Windows Resource Monitor
+`pi_parallel.exe` al 83.91% de CPU promedio con 37 CPUs activas y 20 threads.
+
+![Monitor Estefanía](./monitor_estefania.jpeg)
+
+### Sofía — macOS Activity Monitor
+`pi_parallel` con 724.5% de CPU y 100 threads activos.
+
+![Monitor Sofía](./monitor_sofia.jpeg)
+
+### Miranda — macOS Activity Monitor
+`pi_parallel` con 773.1% de CPU y 100 threads activos.
+
+![Monitor Miranda](./monitor_miranda.jpeg)
+
+### Alejandro — macOS Activity Monitor
+`pi_omp` con 936.0% de CPU y 100 threads activos, confirmando uso máximo del M4.
+
+![Monitor Alejandro](./monitor_alejandro.jpeg)
+
+---
+
+## Conclusión
+
+El número óptimo de threads para la integración numérica con OpenMP **depende de la arquitectura del procesador** y del tamaño del problema:
+
+- Para procesadores Intel con Hyper-Threading, se recomienda probar con valores entre 8× y 16× el número de cores físicos.
+- Para Apple Silicon (M1/M2/M4), el punto óptimo dentro del rango probado tiende a estar en valores altos (80–100 threads), con ganancias decrecientes pero sostenidas.
+- Como regla práctica: **comenzar con 2× el número de threads lógicos** y escalar hasta encontrar el punto de inflexión en la curva tiempo–threads.
+
+---
