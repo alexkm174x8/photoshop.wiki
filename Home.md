@@ -174,7 +174,7 @@ El valor calculado converge a:
 
 > **Nota:** Cada integrante usó un número de pasos distinto, por lo que los tiempos absolutos no son directamente comparables entre equipos. La gráfica muestra la tendencia de escalabilidad de cada equipo.
 
-![Gráfica threads vs tiempo](./grafica_threads_tiempo.png)
+![Gráfica de rendimiento](wiki-assets/grafica.png)
 
 ---
 
@@ -241,22 +241,22 @@ El valor calculado converge a:
 ### Estefanía — Windows Resource Monitor
 `pi_parallel.exe` al 83.91% de CPU promedio con 37 CPUs activas y 20 threads.
 
-![Monitor Estefanía](./monitor_estefania.jpeg)
+![Monitor Estefania](wiki-assets/monitor_estefania.jpeg)
 
 ### Sofía — macOS Activity Monitor
 `pi_parallel` con 724.5% de CPU y 100 threads activos.
 
-![Monitor Sofía](./monitor_sofia.jpeg)
+![Monitor Sofía](wiki-assets/monitor-sofia.jpeg)
 
 ### Miranda — macOS Activity Monitor
 `pi_parallel` con 773.1% de CPU y 100 threads activos.
 
-![Monitor Miranda](./monitor_miranda.jpeg)
+![Monitor Miranda](wiki-assets/monitor-miranda.jpeg)
 
 ### Alejandro — macOS Activity Monitor
 `pi_omp` con 936.0% de CPU y 100 threads activos, confirmando uso máximo del M4.
 
-![Monitor Alejandro](./monitor_alejandro.jpeg)
+![Monitor Alejandro](wiki-assets/monitor-alejandro.jpeg)
 
 ---
 
