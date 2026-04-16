@@ -174,7 +174,7 @@ El valor calculado converge a:
 
 > **Nota:** Cada integrante usó un número de pasos distinto, por lo que los tiempos absolutos no son directamente comparables entre equipos. La gráfica muestra la tendencia de escalabilidad de cada equipo.
 
-![Gráfica de rendimiento](wiki-assets/grafica.png)
+![Gráfica de rendimiento](pi_parallel/wiki-assets/grafica.png)
 
 ---
 
@@ -241,22 +241,22 @@ El valor calculado converge a:
 ### Estefanía — Windows Resource Monitor
 `pi_parallel.exe` al 83.91% de CPU promedio con 37 CPUs activas y 20 threads.
 
-![Monitor Estefania](wiki-assets/monitor_estefania.jpeg)
+![Monitor Estefania](pi_parallel/wiki-assets/monitor_estefania.jpeg)
 
 ### Sofía — macOS Activity Monitor
 `pi_parallel` con 724.5% de CPU y 100 threads activos.
 
-![Monitor Sofía](wiki-assets/monitor-sofia.jpeg)
+![Monitor Sofía](pi_parallel/wiki-assets/monitor-sofia.jpeg)
 
 ### Miranda — macOS Activity Monitor
 `pi_parallel` con 773.1% de CPU y 100 threads activos.
 
-![Monitor Miranda](wiki-assets/monitor-miranda.jpeg)
+![Monitor Miranda](pi_parallel/wiki-assets/monitor-miranda.jpeg)
 
 ### Alejandro — macOS Activity Monitor
 `pi_omp` con 936.0% de CPU y 100 threads activos, confirmando uso máximo del M4.
 
-![Monitor Alejandro](wiki-assets/monitor-alejandro.jpeg)
+![Monitor Alejandro](pi_parallel/wiki-assets/monitor-alejandro.jpeg)
 
 ---
 
@@ -520,22 +520,22 @@ Cada transformación se ejecutó como una tarea independiente, probando con **6,
 ### Alejandro — macOS Activity Monitor
 > Agregar captura donde se vea el proceso con uso elevado de CPU y múltiples threads activos.
 
-![Monitor Alejandro](wiki-assets/monitor-alejandro-tasks.jpeg)
+![Monitor Alejandro](pi_parallel/wiki-assets/monitor-alejandro-tasks.jpeg)
 
 ### Estefanía — Windows Resource Monitor
 > Agregar captura donde se vea el proceso con uso elevado de CPU y múltiples threads activos.
 
-![Monitor Estefanía](wiki-assets/monitor_estefania_tasks.jpeg)
+![Monitor Estefanía](pi_parallel/wiki-assets/monitor_estefania_tasks.jpeg)
 
 ### Miranda — macOS Activity Monitor
 > Agregar captura donde se vea el proceso con uso elevado de CPU y múltiples threads activos.
 
-![Monitor Miranda](wiki-assets/monitor-miranda-tasks.jpeg)
+![Monitor Miranda](pi_parallel/wiki-assets/monitor-miranda-tasks.jpeg)
 
 ### Sofía — macOS Activity Monitor
 > Agregar captura donde se vea el proceso con uso elevado de CPU y múltiples threads activos.
 
-![Monitor Sofía](wiki-assets/monitor-sofia-tasks.jpeg)
+![Monitor Sofía](pi_parallel/wiki-assets/monitor-sofia-tasks.jpeg)
 
 ---
 
