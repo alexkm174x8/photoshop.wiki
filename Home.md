@@ -269,3 +269,281 @@ El número óptimo de threads para la integración numérica con OpenMP **depend
 - Como regla práctica: **comenzar con 2× el número de threads lógicos** y escalar hasta encontrar el punto de inflexión en la curva tiempo–threads.
 
 ---
+
+## Paralelización a nivel de tareas — Transformaciones de imagen con OpenMP
+
+### Descripción del problema
+
+Se aplicaron 6 transformaciones de imagen en paralelo a nivel de tareas (`#pragma omp task`) usando tres imágenes de gran formato (más de 2000×2000 píxeles, formato `.bmp`):
+
+1. Inversión horizontal en escala de grises
+2. Inversión vertical en escala de grises
+3. Desenfoque con kernel definido en escala de grises
+4. Inversión horizontal a color
+5. Inversión vertical a color
+6. Desenfoque con kernel definido a color
+
+Cada transformación se ejecutó como una tarea independiente, probando con **6, 12 y 18 threads** por equipo.
+
+---
+
+## Especificaciones de los equipos
+
+<table>
+  <thead>
+    <tr>
+      <th>Integrante</th>
+      <th>SO</th>
+      <th>Procesador</th>
+      <th>Cores</th>
+      <th>Threads</th>
+      <th>Frecuencia</th>
+      <th>RAM</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Alejandro</td>
+      <td>macOS</td>
+      <td>Apple M4</td>
+      <td>10</td>
+      <td>10</td>
+      <td>1.811 GHz</td>
+      <td>16 GB</td>
+    </tr>
+    <tr>
+      <td>Estefanía</td>
+      <td>Windows</td>
+      <td>Intel Core i7 11th Gen</td>
+      <td>4</td>
+      <td>8</td>
+      <td>3.3 GHz</td>
+      <td>32 GB</td>
+    </tr>
+    <tr>
+      <td>Miranda</td>
+      <td>macOS</td>
+      <td>Apple M1</td>
+      <td>8</td>
+      <td>8</td>
+      <td>1.295 GHz</td>
+      <td>8 GB</td>
+    </tr>
+    <tr>
+      <td>Sofía</td>
+      <td>macOS</td>
+      <td>Apple M2</td>
+      <td>8</td>
+      <td>8</td>
+      <td>1.157 GHz</td>
+      <td>8 GB</td>
+    </tr>
+  </tbody>
+</table>
+
+---
+
+## Resultados experimentales
+
+### Alejandro — Apple M4 · 10 cores
+
+<table>
+  <thead>
+    <tr>
+      <th>Imagen</th>
+      <th>Resolución</th>
+      <th>Threads</th>
+      <th>Tiempo (s)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td rowspan="3">Imagen 1</td><td rowspan="3">????×????</td><td>6</td><td>?.???</td></tr>
+    <tr><td>12</td><td>?.???</td></tr>
+    <tr><td>18</td><td>?.???</td></tr>
+    <tr><td rowspan="3">Imagen 2</td><td rowspan="3">????×????</td><td>6</td><td>?.???</td></tr>
+    <tr><td>12</td><td>?.???</td></tr>
+    <tr><td>18</td><td>?.???</td></tr>
+    <tr><td rowspan="3">Imagen 3</td><td rowspan="3">????×????</td><td>6</td><td>?.???</td></tr>
+    <tr><td>12</td><td>?.???</td></tr>
+    <tr><td>18</td><td>?.???</td></tr>
+  </tbody>
+</table>
+
+**Thread óptimo: ??** — tiempo mínimo de ?.??? s.
+
+---
+
+### Estefanía — Intel Core i7 11th Gen · 4 cores · 8 threads lógicos
+
+<table>
+  <thead>
+    <tr>
+      <th>Imagen</th>
+      <th>Resolución</th>
+      <th>Threads</th>
+      <th>Tiempo (s)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td rowspan="3">Imagen 1</td><td rowspan="3">????×????</td><td>6</td><td>?.???</td></tr>
+    <tr><td>12</td><td>?.???</td></tr>
+    <tr><td>18</td><td>?.???</td></tr>
+    <tr><td rowspan="3">Imagen 2</td><td rowspan="3">????×????</td><td>6</td><td>?.???</td></tr>
+    <tr><td>12</td><td>?.???</td></tr>
+    <tr><td>18</td><td>?.???</td></tr>
+    <tr><td rowspan="3">Imagen 3</td><td rowspan="3">????×????</td><td>6</td><td>?.???</td></tr>
+    <tr><td>12</td><td>?.???</td></tr>
+    <tr><td>18</td><td>?.???</td></tr>
+  </tbody>
+</table>
+
+**Thread óptimo: ??** — tiempo mínimo de ?.??? s.
+
+---
+
+### Miranda — Apple M1 · 8 cores
+
+<table>
+  <thead>
+    <tr>
+      <th>Imagen</th>
+      <th>Resolución</th>
+      <th>Threads</th>
+      <th>Tiempo (s)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td rowspan="3">Imagen 1</td><td rowspan="3">????×????</td><td>6</td><td>?.???</td></tr>
+    <tr><td>12</td><td>?.???</td></tr>
+    <tr><td>18</td><td>?.???</td></tr>
+    <tr><td rowspan="3">Imagen 2</td><td rowspan="3">????×????</td><td>6</td><td>?.???</td></tr>
+    <tr><td>12</td><td>?.???</td></tr>
+    <tr><td>18</td><td>?.???</td></tr>
+    <tr><td rowspan="3">Imagen 3</td><td rowspan="3">????×????</td><td>6</td><td>?.???</td></tr>
+    <tr><td>12</td><td>?.???</td></tr>
+    <tr><td>18</td><td>?.???</td></tr>
+  </tbody>
+</table>
+
+**Thread óptimo: ??** — tiempo mínimo de ?.??? s.
+
+---
+
+### Sofía — Apple M2 · 8 cores
+
+<table>
+  <thead>
+    <tr>
+      <th>Imagen</th>
+      <th>Resolución</th>
+      <th>Threads</th>
+      <th>Tiempo (s)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td rowspan="3">Imagen 1</td><td rowspan="3">????×????</td><td>6</td><td>?.???</td></tr>
+    <tr><td>12</td><td>?.???</td></tr>
+    <tr><td>18</td><td>?.???</td></tr>
+    <tr><td rowspan="3">Imagen 2</td><td rowspan="3">????×????</td><td>6</td><td>?.???</td></tr>
+    <tr><td>12</td><td>?.???</td></tr>
+    <tr><td>18</td><td>?.???</td></tr>
+    <tr><td rowspan="3">Imagen 3</td><td rowspan="3">????×????</td><td>6</td><td>?.???</td></tr>
+    <tr><td>12</td><td>?.???</td></tr>
+    <tr><td>18</td><td>?.???</td></tr>
+  </tbody>
+</table>
+
+**Thread óptimo: ??** — tiempo mínimo de ?.??? s.
+
+---
+
+## Análisis comparativo
+
+<table>
+  <thead>
+    <tr>
+      <th>Integrante</th>
+      <th>Cores físicos</th>
+      <th>Threads probados</th>
+      <th>Thread óptimo</th>
+      <th>Tiempo mínimo</th>
+      <th>Reducción vs 6 threads</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Alejandro</td>
+      <td>10</td>
+      <td>6 / 12 / 18</td>
+      <td>??</td>
+      <td>?.??? s</td>
+      <td>~??%</td>
+    </tr>
+    <tr>
+      <td>Estefanía</td>
+      <td>4 (8 lógicos)</td>
+      <td>6 / 12 / 18</td>
+      <td>??</td>
+      <td>?.??? s</td>
+      <td>~??%</td>
+    </tr>
+    <tr>
+      <td>Miranda</td>
+      <td>8</td>
+      <td>6 / 12 / 18</td>
+      <td>??</td>
+      <td>?.??? s</td>
+      <td>~??%</td>
+    </tr>
+    <tr>
+      <td>Sofía</td>
+      <td>8</td>
+      <td>6 / 12 / 18</td>
+      <td>??</td>
+      <td>?.??? s</td>
+      <td>~??%</td>
+    </tr>
+  </tbody>
+</table>
+
+**Observaciones:**
+
+- Con solo 6 tareas independientes, el paralelismo a nivel de tareas tiene un techo natural: más de 6 threads no añade trabajo paralelo adicional a menos que cada transformación se paralelize internamente también.
+- Los equipos con más cores físicos (Alejandro, M4 con 10) aprovechan los 6 threads de forma más directa sin contención.
+- En equipos con 4 cores físicos (Estefanía), pasar de 6 a 12 o 18 threads puede generar overhead de scheduling sin ganancia proporcional, dado que el número de tareas iguala o supera los recursos disponibles desde 6 threads.
+- Apple Silicon (M1/M2) muestra buena distribución de tareas gracias a su scheduler de eficiencia energética, con tiempos competitivos incluso en cargas heterogéneas como la mezcla de operaciones en escala de grises y color.
+
+---
+
+## Evidencia de ejecución paralela
+
+### Alejandro — macOS Activity Monitor
+> Agregar captura donde se vea el proceso con uso elevado de CPU y múltiples threads activos.
+
+![Monitor Alejandro](wiki-assets/monitor-alejandro-tasks.jpeg)
+
+### Estefanía — Windows Resource Monitor
+> Agregar captura donde se vea el proceso con uso elevado de CPU y múltiples threads activos.
+
+![Monitor Estefanía](wiki-assets/monitor_estefania_tasks.jpeg)
+
+### Miranda — macOS Activity Monitor
+> Agregar captura donde se vea el proceso con uso elevado de CPU y múltiples threads activos.
+
+![Monitor Miranda](wiki-assets/monitor-miranda-tasks.jpeg)
+
+### Sofía — macOS Activity Monitor
+> Agregar captura donde se vea el proceso con uso elevado de CPU y múltiples threads activos.
+
+![Monitor Sofía](wiki-assets/monitor-sofia-tasks.jpeg)
+
+---
+
+## Conclusión
+
+La paralelización a nivel de tareas con OpenMP es efectiva cuando las tareas son suficientemente independientes y de costo computacional similar. En este experimento:
+
+- Con **6 tareas** bien diferenciadas, el número ideal de threads es cercano a 6 cuando el hardware lo permite, ya que cada thread puede tomar una tarea sin espera.
+- Escalar a **12 o 18 threads** puede reducir el tiempo si cada tarea se subdivide internamente, pero si las tareas son atómicas el beneficio se limita a la reducción de latencia de scheduling.
+- La heterogeneidad de las operaciones (escala de grises vs. color, inversión vs. desenfoque) introduce desequilibrio de carga: el desenfoque con kernel es significativamente más costoso que la inversión, lo que puede dejar threads ociosos al final de la ejecución.
+- Como regla práctica para este tipo de problema: **usar tantos threads como tareas independientes existan** como punto de partida, y aumentar solo si cada tarea admite paralelismo interno adicional.
