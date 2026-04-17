@@ -404,13 +404,13 @@ Tiempo total de procesamiento de las 6 transformaciones sobre las 3 imágenes.
 Con 6 threads tardó 221.84 s, mejorando progresivamente hasta 192.83 s con 18 threads. La reducción de ~13% es la más notable del grupo, consistente con el comportamiento observado en la actividad anterior: el Hyper-Threading de Intel aprovecha bien la sobresuscripción de threads en tareas intensivas de cómputo.
 
 **Monitoreo del sistema — 6 threads**
-![Monitor Estefanía 6 threads](photoshop/wiki-assets/fany/6.jpeg)
+![Monitor Estefanía 6 threads](photoshop/wiki-assets/fany/6.jpg)
 
 **Monitoreo del sistema — 12 threads**
-![Monitor Estefanía 12 threads](photoshop/wiki-assets/fany/12.jpeg)
+![Monitor Estefanía 12 threads](photoshop/wiki-assets/fany/12.jpg)
 
 **Monitoreo del sistema — 18 threads**
-![Monitor Estefanía 18 threads](photoshop/wiki-assets/fany/18.jpeg)
+![Monitor Estefanía 18 threads](photoshop/wiki-assets/fany/18.jpg)
 
 ---
 
@@ -419,7 +419,7 @@ Con 6 threads tardó 221.84 s, mejorando progresivamente hasta 192.83 s con 18 t
 Mejora sostenida de 148.32 s a 139.63 s conforme aumentan los threads (~6% de reducción). El M1 maneja bien la paralelización a nivel de tareas, aunque las ganancias son más moderadas que en Intel debido a que no tiene Hyper-Threading.
 
 **Monitoreo del sistema — 6 threads**
-![Monitor Miranda 6 threads](photoshop/wiki-assets/miri/6.jpeg)
+![Monitor Miranda 6 threads](photoshop/wiki-assets/miri/6.jpg)
 
 **Monitoreo del sistema — 12 threads**
 ![Monitor Miranda 12 threads](photoshop/wiki-assets/miri/12.png)
