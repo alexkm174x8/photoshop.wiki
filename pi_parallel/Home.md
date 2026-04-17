@@ -404,13 +404,13 @@ Tiempo total de procesamiento de las 6 transformaciones sobre las 3 imágenes.
 Con 6 threads tardó 221.84 s, mejorando progresivamente hasta 192.83 s con 18 threads. La reducción de ~13% es la más notable del grupo, consistente con el comportamiento observado en la actividad anterior: el Hyper-Threading de Intel aprovecha bien la sobresuscripción de threads en tareas intensivas de cómputo.
 
 **Monitoreo del sistema — 6 threads**
-![Monitor Estefanía 6 threads](https://raw.githubusercontent.com/TU_USUARIO/TU_REPO/main/photoshop/wiki-assets/fany/6.png)
+![Monitor Estefanía 6 threads](photoshop/wiki-assets/fany/6.png)
 
 **Monitoreo del sistema — 12 threads**
-![Monitor Estefanía 12 threads](https://raw.githubusercontent.com/TU_USUARIO/TU_REPO/main/photoshop/wiki-assets/fany/12.png)
+![Monitor Estefanía 12 threads](photoshop/wiki-assets/fany/12.png)
 
 **Monitoreo del sistema — 18 threads**
-![Monitor Estefanía 18 threads](https://raw.githubusercontent.com/TU_USUARIO/TU_REPO/main/photoshop/wiki-assets/fany/18.png)
+![Monitor Estefanía 18 threads](photoshop/wiki-assets/fany/18.png)
 
 ---
 
@@ -419,13 +419,13 @@ Con 6 threads tardó 221.84 s, mejorando progresivamente hasta 192.83 s con 18 t
 Mejora sostenida de 148.32 s a 139.63 s conforme aumentan los threads (~6% de reducción). El M1 maneja bien la paralelización a nivel de tareas, aunque las ganancias son más moderadas que en Intel debido a que no tiene Hyper-Threading.
 
 **Monitoreo del sistema — 6 threads**
-![Monitor Miranda 6 threads](https://raw.githubusercontent.com/TU_USUARIO/TU_REPO/main/photoshop/wiki-assets/miri/6.png)
+![Monitor Miranda 6 threads](photoshop/wiki-assets/miri/6.png)
 
 **Monitoreo del sistema — 12 threads**
-![Monitor Miranda 12 threads](https://raw.githubusercontent.com/TU_USUARIO/TU_REPO/main/photoshop/wiki-assets/miri/12.png)
+![Monitor Miranda 12 threads](photoshop/wiki-assets/miri/12.png)
 
 **Monitoreo del sistema — 18 threads**
-![Monitor Miranda 18 threads](https://raw.githubusercontent.com/TU_USUARIO/TU_REPO/main/photoshop/wiki-assets/miri/18.png)
+![Monitor Miranda 18 threads](photoshop/wiki-assets/miri/18.png)
 
 ---
 
@@ -434,13 +434,13 @@ Mejora sostenida de 148.32 s a 139.63 s conforme aumentan los threads (~6% de re
 Es el único equipo donde el tiempo **aumenta** con más threads: 142.95 s → 148.44 s → 150.79 s. Esto indica que con 6 tareas independientes (una por transformación), el M2 ya satura sus recursos con 6 threads y agregar más introduce overhead de gestión y contención de memoria sin beneficio adicional. La configuración óptima para este equipo y este tipo de carga es **6 threads**.
 
 **Monitoreo del sistema — 6 threads**
-![Monitor Sofía 6 threads](https://raw.githubusercontent.com/TU_USUARIO/TU_REPO/main/photoshop/wiki-assets/sofi/6.png)
+![Monitor Sofía 6 threads](photoshop/wiki-assets/sofi/6.png)
 
 **Monitoreo del sistema — 12 threads**
-![Monitor Sofía 12 threads](https://raw.githubusercontent.com/TU_USUARIO/TU_REPO/main/photoshop/wiki-assets/sofi/12.png)
+![Monitor Sofía 12 threads](photoshop/wiki-assets/sofi/12.png)
 
 **Monitoreo del sistema — 18 threads**
-![Monitor Sofía 18 threads](https://raw.githubusercontent.com/TU_USUARIO/TU_REPO/main/photoshop/wiki-assets/sofi/18.png)
+![Monitor Sofía 18 threads](photoshop/wiki-assets/sofi/18.png)
 
 ---
 
@@ -449,13 +449,13 @@ Es el único equipo donde el tiempo **aumenta** con más threads: 142.95 s → 1
 Los tiempos son prácticamente idénticos en las tres configuraciones (186.43 → 185.63 → 187.16 s), con una variación menor al 1%. Dado que solo hay 6 tareas independientes, el paralelismo real está limitado por el número de tareas disponibles, no por los threads. El M4 resuelve las 6 tareas al ritmo máximo posible desde 6 threads y agregar más no aporta trabajo adicional paralelizable.
 
 **Monitoreo del sistema — 6 threads**
-![Monitor Kong 6 threads](https://raw.githubusercontent.com/TU_USUARIO/TU_REPO/main/photoshop/wiki-assets/kong/6.png)
+![Monitor Kong 6 threads](photoshop/wiki-assets/kong/6.png)
 
 **Monitoreo del sistema — 12 threads**
-![Monitor Kong 12 threads](https://raw.githubusercontent.com/TU_USUARIO/TU_REPO/main/photoshop/wiki-assets/kong/12.png)
+![Monitor Kong 12 threads](photoshop/wiki-assets/kong/12.png)
 
 **Monitoreo del sistema — 18 threads**
-![Monitor Kong 18 threads](https://raw.githubusercontent.com/TU_USUARIO/TU_REPO/main/photoshop/wiki-assets/kong/18.png)
+![Monitor Kong 18 threads](photoshop/wiki-assets/kong/18.png)
 
 ---
 
