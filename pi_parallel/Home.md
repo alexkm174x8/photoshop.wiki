@@ -361,11 +361,11 @@ Tiempo total de procesamiento de las 6 transformaciones sobre las 3 imágenes.
   <tbody>
     <tr>
       <td>Estefanía</td>
-      <td>42.87</td>
-      <td>37.74</td>
-      <td>38.68</td>
+      <td>21.23</td>
+      <td>19.29</td>
+      <td>19.01</td>
       <td>18 threads</td>
-      <td>~13%</td>
+      <td>~10.46%</td>
     </tr>
     <tr>
       <td>Miranda</td>
@@ -403,14 +403,13 @@ Tiempo total de procesamiento de las 6 transformaciones sobre las 3 imágenes.
 Con 6 threads tardó 221.84 s, mejorando progresivamente hasta 192.83 s con 18 threads. La reducción de ~13% es la más notable del grupo, consistente con el comportamiento observado en la actividad anterior: el Hyper-Threading de Intel aprovecha bien la sobresuscripción de threads en tareas intensivas de cómputo.
 
 **Monitoreo del sistema — 6 threads**
-![Monitor Estefanía 6 threads](photoshop/wiki-assets/fany/6.png)
+<img width="1599" height="899" alt="image" src="https://github.com/user-attachments/assets/0be4ddad-596d-4a43-b170-66f65d7668ec" />
 
 **Monitoreo del sistema — 12 threads**
-![Monitor Estefanía 12 threads](photoshop/wiki-assets/fany/12.png)
+<img width="1599" height="899" alt="image" src="https://github.com/user-attachments/assets/96339848-70bd-4e62-b40d-9b238b9a5f3c" />
 
 **Monitoreo del sistema — 18 threads**
-![Monitor Estefanía 18 threads](photoshop/wiki-assets/fany/18.png)
-
+<img width="1599" height="899" alt="image" src="https://github.com/user-attachments/assets/04074521-7729-4860-994c-14b016a912b1" />
 ---
 
 #### Miranda — Apple M1 · macOS
