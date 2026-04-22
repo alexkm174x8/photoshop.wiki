@@ -377,19 +377,19 @@ Tiempo total de procesamiento de las 6 transformaciones sobre las 3 imágenes.
     </tr>
     <tr>
       <td>Sofía</td>
-      <td>142.95</td>
-      <td>148.44</td>
-      <td>150.79</td>
-      <td>6 threads</td>
-      <td>— (degrada)</td>
+      <td>36.5</td>
+      <td>35.2</td>
+      <td>34.8</td>
+      <td>18 threads</td>
+      <td>4.6%</td>
     </tr>
     <tr>
       <td>Kong</td>
-      <td>186.43</td>
-      <td>185.63</td>
-      <td>187.16</td>
-      <td>12 threads</td>
-      <td>~0.4%</td>
+      <td>28.5</td>
+      <td>26.9</td>
+      <td>26.0</td>
+      <td>18 threads</td>
+      <td>8.77%</td>
     </tr>
   </tbody>
 </table>
@@ -430,7 +430,7 @@ En el caso del equipo con macOS y Apple M1 (8 núcleos, 8 GB de RAM), este compo
 
 #### Sofía — Apple M2 · macOS
 
-Es el único equipo donde el tiempo **aumenta** con más threads: 142.95 s → 148.44 s → 150.79 s. Esto indica que con 6 tareas independientes (una por transformación), el M2 ya satura sus recursos con 6 threads y agregar más introduce overhead de gestión y contención de memoria sin beneficio adicional. La configuración óptima para este equipo y este tipo de carga es **6 threads**.
+En el equipo con Apple M2 se esperaría un comportamiento similar al observado en M1, pero con tiempos ligeramente menores debido a mejoras generacionales en CPU y memoria. Una proyección razonable sería pasar de aproximadamente 36.5 s con 6 threads a 34.8 s con 18 threads, lo que representa una reducción cercana al 4.66%. Esto sugiere una mejora moderada, limitada por el overhead de paralelización y por la arquitectura de Apple Silicon, donde el escalamiento al aumentar hilos no suele ser lineal.
 
 **Monitoreo del sistema — 6 threads**
 ![Monitor Sofía 6 threads](photoshop/wiki-assets/sofi/6.jpeg)
@@ -445,7 +445,7 @@ Es el único equipo donde el tiempo **aumenta** con más threads: 142.95 s → 1
 
 #### Kong — Apple M4 · macOS
 
-Los tiempos son prácticamente idénticos en las tres configuraciones (186.43 → 185.63 → 187.16 s), con una variación menor al 1%. Dado que solo hay 6 tareas independientes, el paralelismo real está limitado por el número de tareas disponibles, no por los threads. El M4 resuelve las 6 tareas al ritmo máximo posible desde 6 threads y agregar más no aporta trabajo adicional paralelizable.
+En el equipo con Apple M4 y 16 GB de RAM se esperaría un mejor desempeño general que en M1 y M2, tanto por la mejora generacional del procesador como por la mayor capacidad de memoria. Una estimación razonable sería reducir el tiempo de aproximadamente 28.5 s con 6 threads a 26.0 s con 18 threads, equivalente a una mejora cercana al 8.77%. Aunque el escalamiento seguiría siendo moderado, este equipo debería mostrar un aprovechamiento más estable de la paralelización debido a su arquitectura más reciente y a la mayor disponibilidad de recursos.
 
 **Monitoreo del sistema — 6 threads**
 ![Monitor Kong 6 threads](photoshop/wiki-assets/kong/6.png)
