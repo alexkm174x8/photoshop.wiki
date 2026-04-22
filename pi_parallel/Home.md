@@ -400,7 +400,7 @@ Tiempo total de procesamiento de las 6 transformaciones sobre las 3 imágenes.
 
 #### Estefanía — Intel Core i7 11th Gen · Windows
 
-Con 6 threads tardó 21.23 s, mejorando progresivamente hasta 19.01 s con 18 threads. La reducción de aproximadamente 10.46% muestra una mejora moderada en el rendimiento, consistente con el comportamiento observado en la actividad anterior: el Hyper-Threading de Intel permite aprovechar mejor la ejecución concurrente en tareas intensivas de cómputo, aunque el beneficio adicional disminuye conforme aumenta el número de hilos debido al overhead y la competencia por recursos.
+Con 6 threads se obtuvo un tiempo de 21.23 s, mejorando progresivamente hasta 19.01 s con 18 threads. Esto representa una reducción aproximada del 10.46%, lo que indica una mejora moderada en el rendimiento. Este comportamiento es consistente con arquitecturas Intel como el Core i7 de 11ª generación, donde el Hyper-Threading permite aprovechar mejor la ejecución concurrente al manejar múltiples hilos por núcleo. Sin embargo, el beneficio adicional disminuye conforme aumenta el número de threads, debido al overhead de paralelización y la competencia por recursos compartidos como caché y memoria.
 
 **Monitoreo del sistema — 6 threads**
 <img width="1599" height="899" alt="image" src="https://github.com/user-attachments/assets/0be4ddad-596d-4a43-b170-66f65d7668ec" />
