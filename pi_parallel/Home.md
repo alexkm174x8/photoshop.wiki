@@ -377,10 +377,10 @@ Tiempo total de procesamiento de las 6 transformaciones sobre las 3 imágenes.
     </tr>
     <tr>
       <td>Sofía</td>
-      <td>36.5</td>
-      <td>35.2</td>
-      <td>34.8</td>
-      <td>18 threads</td>
+      <td>35.1</td>
+      <td>36.1</td>
+      <td>36.2</td>
+      <td>6 threads</td>
       <td>4.6%</td>
     </tr>
     <tr>
@@ -430,16 +430,16 @@ En el caso del equipo con macOS y Apple M1 (8 núcleos, 8 GB de RAM), este compo
 
 #### Sofía — Apple M2 · macOS
 
-En el equipo con Apple M2 se esperaría un comportamiento similar al observado en M1, pero con tiempos ligeramente menores debido a mejoras generacionales en CPU y memoria. Una proyección razonable sería pasar de aproximadamente 36.5 s con 6 threads a 34.8 s con 18 threads, lo que representa una reducción cercana al 4.66%. Esto sugiere una mejora moderada, limitada por el overhead de paralelización y por la arquitectura de Apple Silicon, donde el escalamiento al aumentar hilos no suele ser lineal.
+En el caso de Sofía, el mejor tiempo se obtuvo con 6 threads (35.1 s), mientras que al incrementar a 12 y 18 threads el tiempo aumentó ligeramente (36.1 s y 36.2 s). Esto indica que no hubo mejora por paralelización, sino un decremento en el rendimiento, probablemente debido al overhead de gestión de hilos y la competencia por recursos. Este comportamiento es consistente con arquitecturas Apple Silicon (M2), donde el incremento de threads no siempre se traduce en mejor desempeño, especialmente cuando la carga de trabajo o el acceso a memoria limitan el escalamiento.
 
 **Monitoreo del sistema — 6 threads**
-![Monitor Sofía 6 threads](photoshop/wiki-assets/sofi/6.jpeg)
+<img width="1600" height="1040" alt="image" src="https://github.com/user-attachments/assets/0ae23c5e-4af1-4ea9-803e-984010f8c2de" />
 
 **Monitoreo del sistema — 12 threads**
-![Monitor Sofía 12 threads](photoshop/wiki-assets/sofi/12.jpeg)
+<img width="1600" height="1040" alt="image" src="https://github.com/user-attachments/assets/83902476-c58b-4098-9572-9b1bf5c29314" />
 
 **Monitoreo del sistema — 18 threads**
-![Monitor Sofía 18 threads](photoshop/wiki-assets/sofi/18.jpeg)
+<img width="1600" height="1040" alt="image" src="https://github.com/user-attachments/assets/d1a2c8ce-244d-4d7d-8dc2-8221393213bc" />
 
 ---
 
