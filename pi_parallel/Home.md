@@ -414,7 +414,8 @@ Con 6 threads se obtuvo un tiempo de 21.23 s, mejorando progresivamente hasta 19
 
 #### Miranda — Apple M1 · macOS
 
-Mejora ligera de 39.41 s a 37.57 s conforme aumentan los threads, lo que representa una reducción aproximada del 4.67%. El sistema muestra cierta capacidad para aprovechar la paralelización a nivel de tareas; sin embargo, las ganancias son moderadas, lo que sugiere la presencia de sobrecostos asociados a la gestión de hilos, acceso a memoria o secciones del código que no son completamente paralelizables. Al ser Maz, este comportamiento es esperado, ya que, aunque cuentan con múltiples núcleos eficientes, no utilizan Hyper-Threading como algunos procesadores Intel, lo que puede limitar el escalamiento en escenarios con muchos hilos.
+Mejora ligera de 39.41 s a 37.57 s conforme aumentan los threads, lo que representa una reducción aproximada del 4.67%. El sistema muestra cierta capacidad para aprovechar la paralelización a nivel de tareas; sin embargo, las ganancias son moderadas, lo que sugiere la presencia de sobrecostos asociados a la gestión de hilos, acceso a memoria o secciones del código que no son completamente paralelizables.
+En el caso del equipo con macOS y Apple M1 (8 núcleos, 8 GB de RAM), este comportamiento es esperado, ya que, aunque cuenta con una arquitectura eficiente y múltiples núcleos, no utiliza Hyper-Threading, a diferencia de algunos procesadores Intel. Además, su diseño de núcleos de rendimiento y eficiencia puede influir en el escalamiento, limitando las ganancias al incrementar el número de hilos.
 
 **Monitoreo del sistema — 6 threads**
 <img width="1600" height="1214" alt="image" src="https://github.com/user-attachments/assets/bc442bd9-d8b6-4c20-9680-5948e590eebd" />
