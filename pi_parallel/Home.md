@@ -400,7 +400,7 @@ Tiempo total de procesamiento de las 6 transformaciones sobre las 3 imágenes.
 
 #### Estefanía — Intel Core i7 11th Gen · Windows
 
-Con 6 threads tardó 221.84 s, mejorando progresivamente hasta 192.83 s con 18 threads. La reducción de ~13% es la más notable del grupo, consistente con el comportamiento observado en la actividad anterior: el Hyper-Threading de Intel aprovecha bien la sobresuscripción de threads en tareas intensivas de cómputo.
+Con 6 threads tardó 21.23 s, mejorando progresivamente hasta 19.01 s con 18 threads. La reducción de aproximadamente 10.46% muestra una mejora moderada en el rendimiento, consistente con el comportamiento observado en la actividad anterior: el Hyper-Threading de Intel permite aprovechar mejor la ejecución concurrente en tareas intensivas de cómputo, aunque el beneficio adicional disminuye conforme aumenta el número de hilos debido al overhead y la competencia por recursos.
 
 **Monitoreo del sistema — 6 threads**
 <img width="1599" height="899" alt="image" src="https://github.com/user-attachments/assets/0be4ddad-596d-4a43-b170-66f65d7668ec" />
@@ -417,13 +417,13 @@ Con 6 threads tardó 221.84 s, mejorando progresivamente hasta 192.83 s con 18 t
 Mejora sostenida de 148.32 s a 139.63 s conforme aumentan los threads (~6% de reducción). El M1 maneja bien la paralelización a nivel de tareas, aunque las ganancias son más moderadas que en Intel debido a que no tiene Hyper-Threading.
 
 **Monitoreo del sistema — 6 threads**
-![Monitor Miranda 6 threads](photoshop/wiki-assets/miri/6.png)
+<img width="1600" height="1214" alt="image" src="https://github.com/user-attachments/assets/aebfd516-cf1f-41cb-ae0b-4b35f4e312f3" />
 
 **Monitoreo del sistema — 12 threads**
-![Monitor Miranda 12 threads](photoshop/wiki-assets/miri/12.png)
+<img width="1600" height="1198" alt="image" src="https://github.com/user-attachments/assets/b5171bc8-0c40-47d3-9627-f895a83600e2" />
 
 **Monitoreo del sistema — 18 threads**
-![Monitor Miranda 18 threads](photoshop/wiki-assets/miri/18.png)
+<img width="1600" height="1198" alt="image" src="https://github.com/user-attachments/assets/040f3db4-6b20-4cba-961c-92655e6ebecb" />
 
 ---
 
