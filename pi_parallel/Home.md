@@ -460,47 +460,8 @@ En el equipo con Apple M4 y 16 GB de RAM se esperaría un mejor desempeño gener
 
 ### Comparativa general
 
-<table>
-  <thead>
-    <tr>
-      <th>Integrante</th>
-      <th>6 threads (s)</th>
-      <th>12 threads (s)</th>
-      <th>18 threads (s)</th>
-      <th>Tendencia</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td>Estefanía</td>
-      <td>221.84</td>
-      <td>202.34</td>
-      <td>192.83</td>
-      <td>↓ Mejora continua</td>
-    </tr>
-    <tr>
-      <td>Miranda</td>
-      <td>148.32</td>
-      <td>144.12</td>
-      <td>139.63</td>
-      <td>↓ Mejora continua</td>
-    </tr>
-    <tr>
-      <td>Sofía</td>
-      <td>142.95</td>
-      <td>148.44</td>
-      <td>150.79</td>
-      <td>↑ Degrada con más threads</td>
-    </tr>
-    <tr>
-      <td>Kong</td>
-      <td>186.43</td>
-      <td>185.63</td>
-      <td>187.16</td>
-      <td>→ Sin cambio significativo</td>
-    </tr>
-  </tbody>
-</table>
+<img width="575" height="455" alt="output (1)" src="https://github.com/user-attachments/assets/54369ecb-a712-4bfb-ad14-db834e91ec37" />
+
 
 ---
 
