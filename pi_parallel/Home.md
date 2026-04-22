@@ -365,15 +365,15 @@ Tiempo total de procesamiento de las 6 transformaciones sobre las 3 imágenes.
       <td>19.29</td>
       <td>19.01</td>
       <td>18 threads</td>
-      <td>~10.46%</td>
+      <td>~10%</td>
     </tr>
     <tr>
       <td>Miranda</td>
-      <td>148.32</td>
-      <td>144.12</td>
-      <td>139.63</td>
+      <td>39.41</td>
+      <td>37.89 </td>
+      <td>37.57</td>
       <td>18 threads</td>
-      <td>~6%</td>
+      <td>~4%</td>
     </tr>
     <tr>
       <td>Sofía</td>
@@ -414,16 +414,16 @@ Con 6 threads tardó 21.23 s, mejorando progresivamente hasta 19.01 s con 18 thr
 
 #### Miranda — Apple M1 · macOS
 
-Mejora sostenida de 148.32 s a 139.63 s conforme aumentan los threads (~6% de reducción). El M1 maneja bien la paralelización a nivel de tareas, aunque las ganancias son más moderadas que en Intel debido a que no tiene Hyper-Threading.
+Mejora ligera de 39.41 s a 37.57 s conforme aumentan los threads, lo que representa una reducción aproximada del 4.67%. El sistema muestra cierta capacidad para aprovechar la paralelización a nivel de tareas; sin embargo, las ganancias son moderadas, lo que sugiere la presencia de sobrecostos asociados a la gestión de hilos, acceso a memoria o secciones del código que no son completamente paralelizables. Al ser Maz, este comportamiento es esperado, ya que, aunque cuentan con múltiples núcleos eficientes, no utilizan Hyper-Threading como algunos procesadores Intel, lo que puede limitar el escalamiento en escenarios con muchos hilos.
 
 **Monitoreo del sistema — 6 threads**
-<img width="1600" height="1214" alt="image" src="https://github.com/user-attachments/assets/aebfd516-cf1f-41cb-ae0b-4b35f4e312f3" />
+<img width="1600" height="1214" alt="image" src="https://github.com/user-attachments/assets/bc442bd9-d8b6-4c20-9680-5948e590eebd" />
 
 **Monitoreo del sistema — 12 threads**
-<img width="1600" height="1198" alt="image" src="https://github.com/user-attachments/assets/b5171bc8-0c40-47d3-9627-f895a83600e2" />
+<img width="1600" height="1214" alt="image" src="https://github.com/user-attachments/assets/d1640459-8cde-4a60-b023-d39d68c0ff8f" />
 
 **Monitoreo del sistema — 18 threads**
-<img width="1600" height="1198" alt="image" src="https://github.com/user-attachments/assets/040f3db4-6b20-4cba-961c-92655e6ebecb" />
+<img width="1600" height="1214" alt="image" src="https://github.com/user-attachments/assets/8f56e78a-7f98-46a1-a78c-56fc7e80031a" />
 
 ---
 
