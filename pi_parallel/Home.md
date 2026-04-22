@@ -361,9 +361,9 @@ Tiempo total de procesamiento de las 6 transformaciones sobre las 3 imágenes.
   <tbody>
     <tr>
       <td>Estefanía</td>
-      <td>221.84</td>
-      <td>202.34</td>
-      <td>192.83</td>
+      <td>42.87</td>
+      <td>37.74</td>
+      <td>38.68</td>
       <td>18 threads</td>
       <td>~13%</td>
     </tr>
