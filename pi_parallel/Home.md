@@ -365,7 +365,7 @@ Tiempo total de procesamiento de las 6 transformaciones sobre las 3 imágenes.
       <td>19.29</td>
       <td>19.01</td>
       <td>18 threads</td>
-      <td>~10%</td>
+      <td>10.46%</td>
     </tr>
     <tr>
       <td>Miranda</td>
@@ -373,7 +373,7 @@ Tiempo total de procesamiento de las 6 transformaciones sobre las 3 imágenes.
       <td>37.89 </td>
       <td>37.57</td>
       <td>18 threads</td>
-      <td>~4%</td>
+      <td>4.67%</td>
     </tr>
     <tr>
       <td>Sofía</td>
@@ -385,11 +385,11 @@ Tiempo total de procesamiento de las 6 transformaciones sobre las 3 imágenes.
     </tr>
     <tr>
       <td>Kong</td>
-      <td>28.5</td>
-      <td>26.9</td>
-      <td>26.0</td>
-      <td>18 threads</td>
-      <td>8.77%</td>
+      <td>22.34</td>
+      <td>21.45</td>
+      <td>22.43</td>
+      <td>12 threads</td>
+      <td>3.98%</td>
     </tr>
   </tbody>
 </table>
@@ -445,7 +445,7 @@ En el caso de Sofía, el mejor tiempo se obtuvo con 6 threads (35.1 s), mientras
 
 #### Kong — Apple M4 · macOS
 
-En el equipo con Apple M4 y 16 GB de RAM se esperaría un mejor desempeño general que en M1 y M2, tanto por la mejora generacional del procesador como por la mayor capacidad de memoria. Una estimación razonable sería reducir el tiempo de aproximadamente 28.5 s con 6 threads a 26.0 s con 18 threads, equivalente a una mejora cercana al 8.77%. Aunque el escalamiento seguiría siendo moderado, este equipo debería mostrar un aprovechamiento más estable de la paralelización debido a su arquitectura más reciente y a la mayor disponibilidad de recursos.
+El mejor desempeño se obtuvo con 12 threads (21.45 s), logrando una reducción aproximada del 3.98% respecto al tiempo inicial con 6 threads. Sin embargo, al aumentar a 18 threads el tiempo empeora (22.43 s), lo que indica que existe un punto óptimo de paralelización. Este comportamiento sugiere la presencia de overhead por exceso de hilos y competencia por recursos, donde agregar más threads ya no aporta beneficios e incluso degrada el rendimiento, aun considerando que el equipo cuenta con un procesador más reciente (Apple M4).
 
 **Monitoreo del sistema — 6 threads**
 ![Monitor Kong 6 threads](photoshop/wiki-assets/kong/6.png)
@@ -467,10 +467,12 @@ En el equipo con Apple M4 y 16 GB de RAM se esperaría un mejor desempeño gener
 
 ### Conclusión
 
-La paralelización a nivel de tareas con OpenMP tiene un límite natural: **el paralelismo real está acotado por el número de tareas independientes**, que en este caso es 6 (una por transformación). Por eso:
+A partir de los resultados obtenidos, se observa que la paralelización mediante OpenMP permite mejorar el rendimiento, pero su efectividad depende significativamente de la arquitectura del procesador y del número de threads utilizados.
 
-- Equipos con Hyper-Threading (Intel) siguen beneficiándose de más threads porque pueden ejecutar múltiples sub-operaciones dentro de cada tarea de forma simultánea.
-- En Apple Silicon, agregar threads más allá del número de tareas no aporta trabajo paralelo adicional y puede introducir overhead, como se observa claramente en el equipo de Sofía.
-- Para este tipo de carga, la configuración óptima es usar **exactamente tantos threads como tareas independientes existan** (6 en este caso), o un múltiplo pequeño si el hardware lo soporta eficientemente.
+En el caso del equipo con Intel Core i7 de 11ª generación, se logró la mayor mejora (~10.46%), evidenciando un mejor aprovechamiento de la ejecución concurrente gracias al Hyper-Threading, que permite manejar múltiples hilos por núcleo de manera más eficiente. Sin embargo, incluso en este caso, el beneficio disminuye conforme aumenta el número de threads debido al overhead de sincronización y la competencia por recursos.
+
+Por otro lado, en los equipos con Apple Silicon (M1, M2 y M4), el comportamiento fue más variable. El M1 mostró una mejora moderada (~4.67%), mientras que el M2 no presentó mejoras, e incluso empeoró el rendimiento al incrementar los threads. En el caso del M4, se identificó un punto óptimo en 12 threads, después del cual el desempeño disminuye. Esto confirma que en estas arquitecturas, el escalamiento no es lineal y puede verse limitado por factores como la arquitectura híbrida de núcleos, la ausencia de Hyper-Threading y el acceso a memoria.
+
+En conjunto, los resultados demuestran que incrementar el número de threads no garantiza una mejora en el rendimiento. Existe un punto a partir del cual el costo de gestionar la paralelización supera los beneficios, por lo que es fundamental identificar el número óptimo de threads para cada sistema y tipo de carga de trabajo.
 
 ---
