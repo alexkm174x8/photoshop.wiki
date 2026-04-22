@@ -460,7 +460,7 @@ El mejor desempeño se obtuvo con 12 threads (21.45 s), logrando una reducción 
 
 ### Comparativa general
 
-<img width="575" height="455" alt="output (1)" src="https://github.com/user-attachments/assets/54369ecb-a712-4bfb-ad14-db834e91ec37" />
+<img width="1536" height="1024" alt="image" src="https://github.com/user-attachments/assets/13edc6ef-eedd-4b86-927b-bf0ef16de82a" />
 
 
 ---
