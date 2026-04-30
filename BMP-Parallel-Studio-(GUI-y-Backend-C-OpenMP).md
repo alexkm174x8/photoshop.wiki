@@ -41,25 +41,30 @@ flowchart LR
 | Backend C | `bmp_filters_core.h` | `vg`, `vc`, `dc` |
 | Backend C | `bmp_filters_extended.h` | `hg`, `hc`, `dg` |
 
-## 5. Mapa de elementos gráficos y procesos relacionados
+## 5. Mapa de elementos gráficos y procesos relacionados 
 
-| Elemento gráfico | Acción del usuario | Método/evento que se ejecuta | Datos que genera | Impacto backend |
-|---|---|---|---|---|
-| Zona `DropArea` | Soltar archivos | `dropEvent` → señal `files_dropped` → `add_images()` | Lista de rutas | Alimenta `image_paths` |
-| Botón `Agregar BMP` | Clic | `select_images()` → `add_images()` | Rutas seleccionadas | Suma `image_paths` |
-| Botón `Quitar seleccion` | Clic | `remove_selected_images()` | Lista de imágenes depurada | Cambia imágenes a procesar |
-| Botón `Limpiar lista` | Clic | `clear_images()` | `image_paths=[]` | Evita ejecución si no hay imágenes |
-| `QListWidget image_list` | Selección múltiple | Selección Qt | Ítems marcados para eliminar | Define qué rutas permanecen |
-| Label contador | Carga/eliminación | `refresh_image_list()` | `N/10` imágenes | Estado de precondición |
-| Checkbox `Todas` | Marcar/desmarcar | `toggle_all_filters()` | Estado masivo de filtros | Cambia `--filters` |
-| Checkboxes `vg vc hg hc dg dc` | Marcar individual | `sync_all_checkbox()` y `selected_filters()` | Lista de códigos de filtro | Mapea a funciones C |
-| Spin `Kernel gris` | Ajustar valor | Lectura en `validate_request()` | `kernel_gray` | `--kernel-gray` para `dg` |
-| Spin `Kernel color` | Ajustar valor | Lectura en `validate_request()` | `kernel_color` | `--kernel-color` para `dc` |
-| Campo salida | Ver ruta | `output_dir_edit` | Ruta de output | `--output` |
-| Botón `Elegir carpeta` | Clic | `select_output_dir()` | Nueva carpeta | Destino de BMP procesados |
-| Campo `Tiempo total` | Post-ejecución | `on_processing_finished()` | Tiempo en segundos | Muestra `TOTAL_TIME` |
-| Botón `Ejecutar` | Clic | `start_processing()` | `ProcessingRequest` | Dispara backend C |
-| Menú/Botón `Acerca de` | Clic | `show_about_dialog()` | Modal informativo | Sin impacto en backend |
+| Elemento gráfico | Evento UI | Función Python | Dato que genera | Parseo en C | Función C final o efecto |
+|---|---|---|---|---|---|
+| Zona `DropArea` | Soltar archivos | `DropArea.dropEvent()` → señal `files_dropped` → `MainWindow.add_images()` | `image_paths` (rutas BMP) | `argv[]` posicionales (imágenes) en `main()` | Se usan como entradas para todos los filtros activos |
+| Botón `Agregar BMP` | Clic | `MainWindow.select_images()` → `MainWindow.add_images()` | `image_paths` | `argv[]` posicionales | Se usan como entradas para todos los filtros activos |
+| Botón `Quitar seleccion` | Clic | `MainWindow.remove_selected_images()` | `image_paths` depurado | Menos imágenes en `argv[]` | Menos iteraciones del loop por imagen |
+| Botón `Limpiar lista` | Clic | `MainWindow.clear_images()` | `image_paths=[]` | No hay imágenes para enviar | `validate_request()` bloquea ejecución |
+| `QListWidget image_list` | Selección múltiple | Selección Qt y `remove_selected_images()` | Conjunto de rutas a eliminar | Impacta `argv[]` final | Ajusta el lote real a procesar |
+| Label contador `N/10` | Refresco de lista | `MainWindow.refresh_image_list()` | Estado visual de precondición | - | - (solo UI) |
+| Checkbox `Todas` | Marcar/desmarcar | `MainWindow.toggle_all_filters()` | Estado masivo de filtros | Construye `--filters` vía `selected_filters()` | Activa/desactiva funciones C de filtros |
+| Checkbox `vg` | Marcar | `selected_filters()` incluye `vg` | `--filters ...vg...` | `parse_filters()` pone `filters.vg=1` | `inv_img()` → salida `_vg.bmp` |
+| Checkbox `vc` | Marcar | `selected_filters()` incluye `vc` | `--filters ...vc...` | `parse_filters()` pone `filters.vc=1` | `inv_img_color()` → salida `_vc.bmp` |
+| Checkbox `hg` | Marcar | `selected_filters()` incluye `hg` | `--filters ...hg...` | `parse_filters()` pone `filters.hg=1` | `inv_img_grey_horizontal()` → salida `_hg.bmp` |
+| Checkbox `hc` | Marcar | `selected_filters()` incluye `hc` | `--filters ...hc...` | `parse_filters()` pone `filters.hc=1` | `inv_img_color_horizontal()` → salida `_hc.bmp` |
+| Checkbox `dg` | Marcar | `selected_filters()` incluye `dg` | `--filters ...dg...` | `parse_filters()` pone `filters.dg=1` | `desenfoque()` → salida `_dg.bmp` |
+| Checkbox `dc` | Marcar | `selected_filters()` incluye `dc` | `--filters ...dc...` | `parse_filters()` pone `filters.dc=1` | `desenfoque_color()` → salida `_dc.bmp` |
+| Spin `Kernel gris` | Ajustar valor | `MainWindow.validate_request()` | `kernel_gray` → `--kernel-gray N` | `main()` parsea `--kernel-gray` | Parámetro de `desenfoque(..., kernel_gray)` |
+| Spin `Kernel color` | Ajustar valor | `MainWindow.validate_request()` | `kernel_color` → `--kernel-color N` | `main()` parsea `--kernel-color` | Parámetro de `desenfoque_color(..., kernel_color)` |
+| Campo `output_dir_edit` | Definir ruta | `MainWindow.select_output_dir()` / lectura en `validate_request()` | `--output <ruta>` | `main()` parsea `--output` y valida/crea carpeta | Carpeta destino de todos los BMP |
+| Campo `Tiempo total` | Post-ejecución | `MainWindow.on_processing_finished()` | Muestra `result.execution_time` | C imprime `TOTAL_TIME=<seg>` | Retroalimentación visual al usuario |
+| Botón `Ejecutar` | Clic | `MainWindow.start_processing()` → `ProcessingWorker.run()` → `BackendRunner.run()` | `ProcessingRequest` y comando CLI completo | `main()` parsea flags y ejecuta secciones OpenMP | Procesamiento completo + outputs |
+| Menú/Botón `Acerca de` | Clic | `MainWindow.show_about_dialog()` | - | - | Sin impacto en backend |
+
 
 ## 6. Flujo por ejecución
 
