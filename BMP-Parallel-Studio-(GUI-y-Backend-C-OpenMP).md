@@ -177,3 +177,97 @@ Ruta técnica: stdout C (`TOTAL_TIME`, `OUTPUT_DIR`) → regex wrapper → `Proc
 ## Video demostrativo
 
 ```
+
+## 15. Runbook de Ejecución 
+---
+
+## 1) Requisitos previos
+
+- Python 3.10 o superior  
+- `pip`  
+- Compilador C con soporte OpenMP  
+- Dependencia GUI:
+```bash
+pip install PySide6
+```
+
+---
+
+## 2) Ubicación de trabajo
+
+Todos los comandos se ejecutan desde la carpeta raíz del proyecto:
+
+```bash
+proyecto/
+```
+
+---
+
+## 3) Compilación del backend (C/OpenMP)
+
+### Windows (MinGW)
+```bash
+mkdir c_backend\bin
+gcc -fopenmp c_backend/src/bmp_processor.c -o c_backend/bin/para_image_parra.exe
+```
+
+### Linux
+```bash
+mkdir -p c_backend/bin
+gcc -fopenmp c_backend/src/bmp_processor.c -o c_backend/bin/para_image_parra
+```
+
+### macOS
+```bash
+mkdir -p c_backend/bin
+gcc -fopenmp c_backend/src/bmp_processor.c -o c_backend/bin/para_image_parra
+```
+
+---
+
+## 4) Ejecutar la interfaz gráfica
+
+### Windows
+```bash
+python gui/main.py
+```
+
+### Linux/macOS
+```bash
+python3 gui/main.py
+```
+
+---
+
+## 5) Verificación rápida de funcionamiento
+
+1. La ventana abre con el título: `BMP Parallel Studio`.
+2. Se puede cargar al menos una imagen `.bmp`.
+3. Se puede seleccionar uno o más filtros.
+4. Al ejecutar, se generan archivos en la carpeta de salida con formato:
+   - `<nombre>_vg.bmp`
+   - `<nombre>_vc.bmp`
+   - `<nombre>_hg.bmp`
+   - `<nombre>_hc.bmp`
+   - `<nombre>_dg.bmp`
+   - `<nombre>_dc.bmp`
+5. El campo de tiempo en GUI se llena al terminar.
+6. La barra de estado muestra la ruta esperada del backend.
+
+---
+
+## 6) Ejecución manual del backend
+
+Ejemplo general:
+
+```bash
+para_image_parra --output outputs --filters vg,hc,dg --kernel-gray 27 imagen1.bmp imagen2.bmp
+```
+
+En Windows, si estás en la raíz del proyecto:
+
+```bash
+c_backend/bin/para_image_parra.exe --output outputs --filters vg,hc,dg --kernel-gray 27 imagen1.bmp
+```
+
+---
