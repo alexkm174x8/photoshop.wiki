@@ -1,4 +1,3 @@
-# BMP Parallel Studio (GUI y Backend C/OpenMP)
 
 ## 1. Objetivo de esta wiki
 Esta documentación describe, cómo cada elemento gráfico de la GUI se conecta con el backend y qué proceso detona, desde la interacción del usuario hasta la generación de archivos BMP de salida.
