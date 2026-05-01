@@ -172,11 +172,8 @@ Ruta técnica: `start_processing()` → `ProcessingWorker.run()` → `BackendRun
 Ruta técnica: stdout C (`TOTAL_TIME`, `OUTPUT_DIR`) → regex wrapper → `ProcessingResult` → `on_processing_finished()`.
 
 ## 14. Sección para video demostrativo 
+[[text](url)](https://canva.link/djug5utf4lrcuh5)
 
-```markdown
-## Video demostrativo
-
-```
 
 ## 15. Runbook de Ejecución 
 ---
