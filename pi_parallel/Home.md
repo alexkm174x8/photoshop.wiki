@@ -1149,7 +1149,9 @@ Todas las VMs corren sobre **Macs con procesador ARM**, por lo que la arquitectu
 
 ---
 
-### 1. Estructura final del cluster
+### Fase 1: Estructura y topología del cluster
+
+#### 1. Estructura final del cluster
 
 <table>
   <thead>
@@ -1215,9 +1217,9 @@ Todas las VMs corren sobre **Macs con procesador ARM**, por lo que la arquitectu
 
 ---
 
-### 2. Configuración básica en cada VM Ubuntu
+### Fase 2: Configuración básica de red y sistema
 
-#### Configurar hostname
+#### 2. Configurar hostname
 
 En master:
 
@@ -1263,9 +1265,7 @@ Como todas las VMs corren en Macs ARM, `uname -m` debe mostrar:
 aarch64
 ```
 
----
-
-### 3. Instalar paquetes necesarios
+#### 3. Instalar paquetes necesarios
 
 En **todas** las máquinas:
 
@@ -1287,9 +1287,7 @@ which mpirun
 which mpicc
 ```
 
----
-
-### 4. Configurar `/etc/hosts`
+#### 4. Configurar `/etc/hosts`
 
 En **todas** las máquinas (o mínimo en master):
 
@@ -1319,7 +1317,9 @@ ping node3
 
 ---
 
-### 5. Configurar SSH sin contraseña
+### Fase 3: Acceso sin contraseña (SSH)
+
+#### 5. Configurar SSH sin contraseña
 
 Desde `alejandro@master`:
 
@@ -1345,7 +1345,7 @@ ssh sofia@node2 hostname
 ssh estefania@node3 hostname
 ```
 
-#### Configurar `~/.ssh/config` para simplificar conexiones
+#### 6. Configurar `~/.ssh/config` para simplificar conexiones
 
 En master:
 
@@ -1384,10 +1384,11 @@ ssh node2 hostname
 ssh node3 hostname
 ```
 
-
 ---
 
-### 6. Crear carpeta compartida en master
+### Fase 4: Almacenamiento compartido (NFS)
+
+#### 7. Crear carpeta compartida en master
 
 En master:
 
@@ -1405,9 +1406,7 @@ sudo chown -R alejandro:alejandro /home/alejandro/shared
 sudo chmod -R 777 /home/alejandro/shared
 ```
 
----
-
-### 7. Exportar carpeta con NFS desde master
+#### 8. Exportar carpeta con NFS desde master
 
 En master:
 
@@ -1429,9 +1428,7 @@ sudo systemctl restart nfs-kernel-server
 sudo exportfs -v
 ```
 
----
-
-### 8. Montar carpeta compartida en cada nodo
+#### 9. Montar carpeta compartida en cada nodo
 
 En node1:
 
@@ -1454,9 +1451,7 @@ mkdir -p /home/estefania/shared
 sudo mount -t nfs master:/home/alejandro/shared /home/estefania/shared
 ```
 
----
-
-### 9. Crear ruta común `/shared`
+#### 10. Crear ruta común `/shared`
 
 Como cada usuario tiene una ruta home diferente, se creó un symlink uniforme en todas las máquinas para que MPI pueda usar rutas absolutas idénticas.
 
@@ -1495,9 +1490,7 @@ ls /shared
 df -h | grep shared
 ```
 
----
-
-### 10. Guardar montaje automático con `/etc/fstab`
+#### 11. Guardar montaje automático con `/etc/fstab`
 
 Para que el montaje NFS sobreviva reinicios, agregar en `/etc/fstab` de cada nodo:
 
@@ -1534,7 +1527,9 @@ df -h | grep shared
 
 ---
 
-### 11. Hostfile de MPI
+### Fase 5: Configuración de MPI
+
+#### 12. Hostfile de MPI
 
 Archivo: `/shared/hosts`
 
@@ -1557,10 +1552,7 @@ Verificar:
 cat /shared/hosts
 ```
 
-
----
-
-### 12. Compilar el programa MPI
+#### 13. Compilar el programa MPI
 
 El archivo principal es:
 
@@ -1595,9 +1587,7 @@ ELF 64-bit LSB pie executable, ARM aarch64
 
 > **Nota:** Solo se compila `bmp_processor_mpi.c` para el modo cluster. No incluir `bmp_processor.c` porque ambos archivos definen `main()`.
 
----
-
-### 13. Verificar que todos los nodos ven el binario y las imágenes
+#### 14. Verificar que todos los nodos ven el binario y las imágenes
 
 Desde master:
 
@@ -1619,7 +1609,9 @@ ssh node3 "ls /shared/proyecto/img | head"
 
 ---
 
-### 14. Probar MPI básico
+### Fase 6: Pruebas de validación y ejecución
+
+#### 15. Probar MPI básico
 
 Con todos los nodos (8 procesos, 2 slots × 4 máquinas):
 
@@ -1633,9 +1625,7 @@ Con 3 nodos (6 procesos):
 mpirun --oversubscribe -np 6 --hostfile /shared/hosts --map-by node hostname
 ```
 
----
-
-### 15. Crear y ejecutar Hello World MPI
+#### 16. Crear y ejecutar Hello World MPI
 
 En master:
 
@@ -1669,9 +1659,7 @@ cd /shared
 mpirun --oversubscribe -np 8 --hostfile /shared/hosts --map-by node /shared/hello
 ```
 
----
-
-### 16. Ejecutar el procesamiento de imágenes en el cluster
+#### 17. Ejecutar el procesamiento de imágenes en el cluster
 
 Con las 10 imágenes, 4 máquinas y 2 slots cada una:
 
