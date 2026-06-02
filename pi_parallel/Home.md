@@ -1138,3 +1138,876 @@ La carpeta `img/` contiene 10 imágenes BMP de gran formato (12–23 MB cada una
 La carpeta `outputs/` almacena los resultados con la convención `<nombre>_<filtro>.bmp`. En la ejecución actual se generaron 30 archivos (10 imágenes × 3 filtros: `hg`, `vc`, `vg`).
 
 ---
+
+## Configuración del cluster MPI con VMs Ubuntu en Macs ARM
+
+### Idea general
+
+La arquitectura del proyecto consistió en conectar varias máquinas virtuales Ubuntu por red, compartir una carpeta mediante NFS para que todos los nodos vean el mismo proyecto e imágenes, y usar MPI para repartir el procesamiento de imágenes entre nodos. Esto se relaciona con los conceptos vistos en clase sobre MPI como comunicación orientada a mensajes y NFS como sistema de archivos distribuido en UNIX/Linux.
+
+Todas las VMs corren sobre **Macs con procesador ARM**, por lo que la arquitectura de los binarios es `aarch64`.
+
+---
+
+### 1. Estructura final del cluster
+
+<table>
+  <thead>
+    <tr>
+      <th>Hostname</th>
+      <th>Usuario</th>
+      <th>IP fija</th>
+      <th>Slots MPI</th>
+      <th>Rol</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>master</code></td>
+      <td><code>alejandro</code></td>
+      <td><code>192.168.1.10</code></td>
+      <td>2</td>
+      <td>Maestro + servidor NFS</td>
+    </tr>
+    <tr>
+      <td><code>node1</code></td>
+      <td><code>miranda</code></td>
+      <td><code>192.168.1.11</code></td>
+      <td>2</td>
+      <td>Worker</td>
+    </tr>
+    <tr>
+      <td><code>node2</code></td>
+      <td><code>sofia</code></td>
+      <td><code>192.168.1.12</code></td>
+      <td>2</td>
+      <td>Worker</td>
+    </tr>
+    <tr>
+      <td><code>node3</code></td>
+      <td><code>estefania</code></td>
+      <td><code>192.168.1.13</code></td>
+      <td>2</td>
+      <td>Worker</td>
+    </tr>
+  </tbody>
+</table>
+
+**Carpeta compartida y su estructura:**
+
+```
+/shared/
+├── hosts                              # Hostfile de MPI
+├── hello.c                            # Programa MPI de prueba
+├── hello                              # Binario compilado de prueba
+├── run_cluster.sh                     # Script de ejecución completa
+├── ui_debug.sh                        # Script de diagnóstico para la UI
+└── proyecto/
+    ├── img/
+    │   ├── 1.bmp ... 10.bmp           # Imágenes de entrada
+    ├── output/
+    ├── outputs/                       # Carpeta de salida por defecto
+    └── c_backend/
+        ├── src/
+        │   ├── bmp_processor_mpi.c    # Backend MPI
+        │   └── bmp_processor.c        # Backend OpenMP (local)
+        ├── include/
+        │   ├── bmp_filters_core.h
+        │   └── bmp_filters_extended.h
+        └── bin/
+            └── para_image_parra_mpi   # Binario compilado ARM aarch64
+```
+
+---
+
+### 2. Configuración básica en cada VM Ubuntu
+
+#### Configurar hostname
+
+En master:
+
+```bash
+sudo hostnamectl set-hostname master
+```
+
+En node1:
+
+```bash
+sudo hostnamectl set-hostname node1
+```
+
+En node2:
+
+```bash
+sudo hostnamectl set-hostname node2
+```
+
+En node3:
+
+```bash
+sudo hostnamectl set-hostname node3
+```
+
+Reiniciar después de cada cambio:
+
+```bash
+sudo reboot
+```
+
+Verificar:
+
+```bash
+hostname
+hostname -I
+uname -m
+```
+
+Como todas las VMs corren en Macs ARM, `uname -m` debe mostrar:
+
+```
+aarch64
+```
+
+---
+
+### 3. Instalar paquetes necesarios
+
+En **todas** las máquinas:
+
+```bash
+sudo apt update
+sudo apt install -y openssh-server build-essential openmpi-bin openmpi-common libopenmpi-dev nfs-common
+```
+
+En **master**, además:
+
+```bash
+sudo apt install -y nfs-kernel-server
+```
+
+Verificar MPI:
+
+```bash
+which mpirun
+which mpicc
+```
+
+---
+
+### 4. Configurar `/etc/hosts`
+
+En **todas** las máquinas (o mínimo en master):
+
+```bash
+sudo nano /etc/hosts
+```
+
+Agregar las IPs reales de cada nodo:
+
+```
+192.168.1.10 master
+192.168.1.11 node1
+192.168.1.12 node2
+192.168.1.13 node3
+```
+
+Probar conectividad:
+
+```bash
+ping master
+ping node1
+ping node2
+ping node3
+```
+
+> **Importante:** `ping` no es suficiente para MPI. MPI necesita que también funcione SSH sin contraseña entre los nodos.
+
+---
+
+### 5. Configurar SSH sin contraseña
+
+Desde `alejandro@master`:
+
+```bash
+ssh-keygen -t rsa
+```
+
+Darle Enter a todo (sin passphrase).
+
+Copiar llave a cada nodo:
+
+```bash
+ssh-copy-id miranda@node1
+ssh-copy-id sofia@node2
+ssh-copy-id estefania@node3
+```
+
+Probar:
+
+```bash
+ssh miranda@node1 hostname
+ssh sofia@node2 hostname
+ssh estefania@node3 hostname
+```
+
+#### Configurar `~/.ssh/config` para simplificar conexiones
+
+En master:
+
+```bash
+nano ~/.ssh/config
+```
+
+Contenido:
+
+```
+Host node1
+    HostName node1
+    User miranda
+Host node2
+    HostName node2
+    User sofia
+Host node3
+    HostName node3
+    User estefania
+Host master
+    HostName master
+    User alejandro
+```
+
+Permisos:
+
+```bash
+chmod 600 ~/.ssh/config
+```
+
+Probar (ahora sin especificar usuario):
+
+```bash
+ssh node1 hostname
+ssh node2 hostname
+ssh node3 hostname
+```
+
+#### Limpiar hosts conocidos si cambió la identidad SSH
+
+Si aparece error `REMOTE HOST IDENTIFICATION HAS CHANGED`:
+
+```bash
+ssh-keygen -f "/home/alejandro/.ssh/known_hosts" -R "node1"
+ssh-keygen -f "/home/alejandro/.ssh/known_hosts" -R "node2"
+ssh-keygen -f "/home/alejandro/.ssh/known_hosts" -R "node3"
+```
+
+---
+
+### 6. Crear carpeta compartida en master
+
+En master:
+
+```bash
+mkdir -p /home/alejandro/shared
+mkdir -p /home/alejandro/shared/input
+mkdir -p /home/alejandro/shared/output
+mkdir -p /home/alejandro/shared/proyecto/outputs
+```
+
+Permisos:
+
+```bash
+sudo chown -R alejandro:alejandro /home/alejandro/shared
+sudo chmod -R 777 /home/alejandro/shared
+```
+
+---
+
+### 7. Exportar carpeta con NFS desde master
+
+En master:
+
+```bash
+sudo nano /etc/exports
+```
+
+Agregar:
+
+```
+/home/alejandro/shared *(rw,sync,no_subtree_check,no_root_squash)
+```
+
+Aplicar cambios:
+
+```bash
+sudo exportfs -a
+sudo systemctl restart nfs-kernel-server
+sudo exportfs -v
+```
+
+---
+
+### 8. Montar carpeta compartida en cada nodo
+
+En node1:
+
+```bash
+mkdir -p /home/miranda/shared
+sudo mount -t nfs master:/home/alejandro/shared /home/miranda/shared
+```
+
+En node2:
+
+```bash
+mkdir -p /home/sofia/shared
+sudo mount -t nfs master:/home/alejandro/shared /home/sofia/shared
+```
+
+En node3:
+
+```bash
+mkdir -p /home/estefania/shared
+sudo mount -t nfs master:/home/alejandro/shared /home/estefania/shared
+```
+
+---
+
+### 9. Crear ruta común `/shared`
+
+Como cada usuario tiene una ruta home diferente, se creó un symlink uniforme en todas las máquinas para que MPI pueda usar rutas absolutas idénticas.
+
+En master:
+
+```bash
+sudo rm -f /shared
+sudo ln -s /home/alejandro/shared /shared
+```
+
+En node1:
+
+```bash
+sudo rm -f /shared
+sudo ln -s /home/miranda/shared /shared
+```
+
+En node2:
+
+```bash
+sudo rm -f /shared
+sudo ln -s /home/sofia/shared /shared
+```
+
+En node3:
+
+```bash
+sudo rm -f /shared
+sudo ln -s /home/estefania/shared /shared
+```
+
+Verificar:
+
+```bash
+ls /shared
+df -h | grep shared
+```
+
+---
+
+### 10. Guardar montaje automático con `/etc/fstab`
+
+Para que el montaje NFS sobreviva reinicios, agregar en `/etc/fstab` de cada nodo:
+
+En node1:
+
+```bash
+sudo nano /etc/fstab
+```
+
+Agregar:
+
+```
+master:/home/alejandro/shared /home/miranda/shared nfs defaults,_netdev 0 0
+```
+
+En node2:
+
+```
+master:/home/alejandro/shared /home/sofia/shared nfs defaults,_netdev 0 0
+```
+
+En node3:
+
+```
+master:/home/alejandro/shared /home/estefania/shared nfs defaults,_netdev 0 0
+```
+
+Probar en cada nodo:
+
+```bash
+sudo mount -a
+df -h | grep shared
+```
+
+---
+
+### 11. Comandos rápidos para reparar `/shared` desde master
+
+Si un nodo perdió el montaje (por reinicio o error de red), se puede reparar remotamente desde master.
+
+Para node1:
+
+```bash
+ssh node1 '
+mkdir -p /home/miranda/shared
+sudo umount /home/miranda/shared 2>/dev/null || true
+sudo mount -t nfs master:/home/alejandro/shared /home/miranda/shared
+sudo rm -f /shared
+sudo ln -s /home/miranda/shared /shared
+hostname
+uname -m
+ls /shared
+df -h | grep shared
+'
+```
+
+Para node2:
+
+```bash
+ssh node2 '
+mkdir -p /home/sofia/shared
+sudo umount /home/sofia/shared 2>/dev/null || true
+sudo mount -t nfs master:/home/alejandro/shared /home/sofia/shared
+sudo rm -f /shared
+sudo ln -s /home/sofia/shared /shared
+hostname
+uname -m
+ls /shared
+df -h | grep shared
+'
+```
+
+Para node3:
+
+```bash
+ssh node3 '
+mkdir -p /home/estefania/shared
+sudo umount /home/estefania/shared 2>/dev/null || true
+sudo mount -t nfs master:/home/alejandro/shared /home/estefania/shared
+sudo rm -f /shared
+sudo ln -s /home/estefania/shared /shared
+hostname
+uname -m
+ls /shared
+df -h | grep shared
+'
+```
+
+---
+
+### 12. Hostfile de MPI
+
+Archivo: `/shared/hosts`
+
+Crear o reemplazar:
+
+```bash
+cat << 'EOF' | sudo tee /shared/hosts
+master slots=2
+node1 slots=2
+node2 slots=2
+node3 slots=2
+EOF
+
+sudo chmod 666 /shared/hosts
+```
+
+Verificar:
+
+```bash
+cat /shared/hosts
+```
+
+Si algún nodo falla, sacarlo temporalmente. Ejemplo sin node1:
+
+```bash
+cat << 'EOF' | sudo tee /shared/hosts
+master slots=2
+node2 slots=2
+node3 slots=2
+EOF
+```
+
+---
+
+### 13. Compilar el programa MPI
+
+El archivo principal es:
+
+```
+/shared/proyecto/c_backend/src/bmp_processor_mpi.c
+```
+
+Los headers están en:
+
+```
+/shared/proyecto/c_backend/include/
+```
+
+Compilar desde master:
+
+```bash
+cd /shared/proyecto
+mkdir -p c_backend/bin
+mpicc c_backend/src/bmp_processor_mpi.c \
+  -Ic_backend/include \
+  -o c_backend/bin/para_image_parra_mpi \
+  -fopenmp -lm
+chmod +x c_backend/bin/para_image_parra_mpi
+file /shared/proyecto/c_backend/bin/para_image_parra_mpi
+```
+
+Debe mostrar:
+
+```
+ELF 64-bit LSB pie executable, ARM aarch64
+```
+
+> **Error común: `multiple definition of main`.** Esto ocurre si se intenta compilar `bmp_processor_mpi.c` junto con `bmp_processor.c`, ya que ambos archivos definen `main()`. Solo se debe compilar `bmp_processor_mpi.c` para el modo cluster.
+
+Comando **incorrecto** (no usar):
+
+```bash
+# ⚠️ ERROR: ambos archivos tienen main()
+mpicc c_backend/src/bmp_processor_mpi.c c_backend/src/bmp_processor.c ...
+```
+
+---
+
+### 14. Verificar que todos los nodos ven el binario
+
+Desde master:
+
+```bash
+ssh node1 "file /shared/proyecto/c_backend/bin/para_image_parra_mpi"
+ssh node2 "file /shared/proyecto/c_backend/bin/para_image_parra_mpi"
+ssh node3 "file /shared/proyecto/c_backend/bin/para_image_parra_mpi"
+```
+
+Todos deben mostrar `ARM aarch64`.
+
+---
+
+### 15. Verificar que todos ven imágenes y carpeta de salida
+
+```bash
+echo "MASTER"
+hostname; uname -m; ls /shared/proyecto/img | head; ls -ld /shared/proyecto/outputs
+echo "NODE1"
+ssh node1 "hostname; uname -m; ls /shared/proyecto/img | head; ls -ld /shared/proyecto/outputs"
+echo "NODE2"
+ssh node2 "hostname; uname -m; ls /shared/proyecto/img | head; ls -ld /shared/proyecto/outputs"
+echo "NODE3"
+ssh node3 "hostname; uname -m; ls /shared/proyecto/img | head; ls -ld /shared/proyecto/outputs"
+```
+
+Si falta la carpeta de salida:
+
+```bash
+mkdir -p /shared/proyecto/outputs
+chmod -R 777 /shared/proyecto/outputs
+```
+
+---
+
+### 16. Comandos de diagnóstico general
+
+#### Diagnóstico rápido
+
+```bash
+echo "=== HOSTS ==="
+cat /shared/hosts
+echo "=== SSH ==="
+ssh node1 "hostname && echo OK_NODE1"
+ssh node2 "hostname && echo OK_NODE2"
+ssh node3 "hostname && echo OK_NODE3"
+echo "=== SHARED ==="
+ssh node1 "ls /shared/proyecto/img | head"
+ssh node2 "ls /shared/proyecto/img | head"
+ssh node3 "ls /shared/proyecto/img | head"
+echo "=== BINARIO ==="
+ssh node1 "file /shared/proyecto/c_backend/bin/para_image_parra_mpi"
+ssh node2 "file /shared/proyecto/c_backend/bin/para_image_parra_mpi"
+ssh node3 "file /shared/proyecto/c_backend/bin/para_image_parra_mpi"
+```
+
+#### Diagnóstico completo automatizado
+
+```bash
+for n in node1 node2 node3; do
+  echo "===== $n ====="
+  ssh -o BatchMode=yes -o ConnectTimeout=5 $n "
+    hostname &&
+    uname -m &&
+    test -d /shared &&
+    test -f /shared/proyecto/c_backend/bin/para_image_parra_mpi &&
+    test -d /shared/proyecto/img &&
+    test -d /shared/proyecto/outputs &&
+    which mpirun &&
+    echo OK_$n
+  "
+done
+```
+
+---
+
+### 17. Probar MPI básico
+
+Con todos los nodos (8 procesos, 2 slots × 4 máquinas):
+
+```bash
+mpirun --oversubscribe -np 8 --hostfile /shared/hosts --map-by node hostname
+```
+
+Con 3 nodos (6 procesos):
+
+```bash
+mpirun --oversubscribe -np 6 --hostfile /shared/hosts --map-by node hostname
+```
+
+---
+
+### 18. Crear y ejecutar Hello World MPI
+
+En master:
+
+```bash
+cd /shared
+cat > hello.c << 'EOF'
+#include <mpi.h>
+#include <stdio.h>
+int main(int argc, char** argv) {
+    MPI_Init(&argc, &argv);
+    int rank, size;
+    char hostname[256];
+    int len;
+    MPI_Comm_rank(MPI_COMM_WORLD, &rank);
+    MPI_Comm_size(MPI_COMM_WORLD, &size);
+    MPI_Get_processor_name(hostname, &len);
+    printf("Hola desde proceso %d de %d en %s\n", rank, size, hostname);
+    MPI_Finalize();
+    return 0;
+}
+EOF
+mpicc hello.c -o hello
+chmod +x hello
+file /shared/hello
+```
+
+Probar:
+
+```bash
+cd /shared
+mpirun --oversubscribe -np 8 --hostfile /shared/hosts --map-by node /shared/hello
+```
+
+---
+
+### 19. Comando final para correr el procesamiento de imágenes
+
+Con las 10 imágenes, 4 máquinas y 2 slots cada una:
+
+```bash
+cd /shared
+mpirun --oversubscribe -np 8 --hostfile /shared/hosts --map-by node \
+  /shared/proyecto/c_backend/bin/para_image_parra_mpi \
+  --output /shared/proyecto/outputs \
+  --filters dg \
+  --kernel-gray 27 \
+  /shared/proyecto/img/1.bmp \
+  /shared/proyecto/img/2.bmp \
+  /shared/proyecto/img/3.bmp \
+  /shared/proyecto/img/4.bmp \
+  /shared/proyecto/img/5.bmp \
+  /shared/proyecto/img/6.bmp \
+  /shared/proyecto/img/7.bmp \
+  /shared/proyecto/img/8.bmp \
+  /shared/proyecto/img/9.bmp \
+  /shared/proyecto/img/10.bmp
+```
+
+Con todos los filtros (6 transformaciones):
+
+```bash
+cd /shared
+mpirun --oversubscribe -np 6 --hostfile ./hosts --map-by node \
+  /shared/proyecto/c_backend/bin/para_image_parra_mpi \
+  --output /shared/proyecto/output \
+  --filters vg,vc,hg,hc,dg,dc \
+  --kernel-gray 3 \
+  --kernel-color 3 \
+  /shared/proyecto/img/1.bmp \
+  /shared/proyecto/img/2.bmp \
+  /shared/proyecto/img/3.bmp
+```
+
+> **Nota para la UI:** siempre usar rutas absolutas (`/shared/...`) para evitar errores por directorio de trabajo incorrecto.
+
+---
+
+### 20. Script de ejecución para el cluster
+
+```bash
+cat > /shared/run_cluster.sh << 'EOF'
+#!/bin/bash
+cd /shared || exit 1
+mkdir -p /shared/proyecto/outputs
+chmod -R 777 /shared/proyecto/outputs
+mpirun --oversubscribe -np 8 --hostfile /shared/hosts --map-by node \
+  /shared/proyecto/c_backend/bin/para_image_parra_mpi \
+  --output /shared/proyecto/outputs \
+  --filters dg \
+  --kernel-gray 27 \
+  /shared/proyecto/img/1.bmp \
+  /shared/proyecto/img/2.bmp \
+  /shared/proyecto/img/3.bmp \
+  /shared/proyecto/img/4.bmp \
+  /shared/proyecto/img/5.bmp \
+  /shared/proyecto/img/6.bmp \
+  /shared/proyecto/img/7.bmp \
+  /shared/proyecto/img/8.bmp \
+  /shared/proyecto/img/9.bmp \
+  /shared/proyecto/img/10.bmp
+EOF
+chmod +x /shared/run_cluster.sh
+```
+
+Ejecutar:
+
+```bash
+/shared/run_cluster.sh
+```
+
+---
+
+### 21. Script de debug para la UI
+
+```bash
+cat > /shared/ui_debug.sh << 'EOF'
+#!/bin/bash
+LOG=/shared/ui_debug.log
+{
+  echo "=== DATE ==="
+  date
+  echo "=== USER ==="
+  whoami
+  echo "=== PWD ==="
+  pwd
+  echo "=== HOST ==="
+  hostname
+  uname -m
+  echo "=== PATH ==="
+  echo "$PATH"
+  echo "=== SHARED ==="
+  readlink -f /shared
+  ls -la /shared
+  echo "=== HOSTS ==="
+  cat /shared/hosts
+  echo "=== BINARY ==="
+  ls -la /shared/proyecto/c_backend/bin/para_image_parra_mpi
+  file /shared/proyecto/c_backend/bin/para_image_parra_mpi
+  echo "=== IMG ==="
+  ls -la /shared/proyecto/img | head
+  echo "=== OUTPUTS ==="
+  mkdir -p /shared/proyecto/outputs
+  ls -ld /shared/proyecto/outputs
+  touch /shared/proyecto/outputs/test_write_from_ui.txt
+  ls -l /shared/proyecto/outputs/test_write_from_ui.txt
+  echo "=== MPIRUN ==="
+  which mpirun
+  mpirun --oversubscribe -np 2 --host master hostname
+} > "$LOG" 2>&1
+EOF
+chmod +x /shared/ui_debug.sh
+```
+
+Ejecutar y ver log:
+
+```bash
+/shared/ui_debug.sh
+cat /shared/ui_debug.log
+```
+
+---
+
+### 22. Errores comunes y soluciones
+
+<table>
+  <thead>
+    <tr>
+      <th>Error</th>
+      <th>Causa</th>
+      <th>Solución</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>Exec format error</code></td>
+      <td>El binario fue compilado para otra arquitectura (ej: x86_64 en vez de ARM aarch64)</td>
+      <td>Recompilar en la Mac ARM con <code>mpicc</code></td>
+    </tr>
+    <tr>
+      <td><code>multiple definition of main</code></td>
+      <td>Se compilaron <code>bmp_processor_mpi.c</code> y <code>bmp_processor.c</code> juntos; ambos tienen <code>main()</code></td>
+      <td>Compilar solo <code>bmp_processor_mpi.c</code></td>
+    </tr>
+    <tr>
+      <td><code>No such file or directory</code></td>
+      <td>El nodo no tiene montado <code>/shared</code> correctamente</td>
+      <td>Verificar con <code>ssh nodeX "ls /shared"</code> y remontar NFS</td>
+    </tr>
+    <tr>
+      <td><code>REMOTE HOST IDENTIFICATION HAS CHANGED</code></td>
+      <td>La VM cambió de identidad SSH (reinstalación, cambio de IP)</td>
+      <td><code>ssh-keygen -f ~/.ssh/known_hosts -R "nodeX"</code></td>
+    </tr>
+    <tr>
+      <td><code>No route to host</code></td>
+      <td>SSH no puede llegar al puerto 22 del nodo, aunque ping funcione</td>
+      <td>Verificar <code>sudo systemctl restart ssh</code>, <code>sudo ufw disable</code> y <code>/etc/hosts</code></td>
+    </tr>
+    <tr>
+      <td><code>prun:exe-not-accessible</code></td>
+      <td>MPI no puede encontrar o ejecutar el binario en algún nodo</td>
+      <td>Verificar que <code>/shared/proyecto/c_backend/bin/para_image_parra_mpi</code> existe en todos los nodos</td>
+    </tr>
+    <tr>
+      <td><code>prun:proc-aborted-strsignal</code></td>
+      <td>Un proceso MPI arrancó pero abortó/crasheó durante la ejecución</td>
+      <td>Revisar logs del proceso; puede ser problema de memoria, permisos o archivos de entrada faltantes</td>
+    </tr>
+  </tbody>
+</table>
+
+---
+
+### 23. Checklist de verificación antes de entregar
+
+```bash
+echo "=== MASTER ==="
+hostname
+uname -m
+ls /shared
+file /shared/proyecto/c_backend/bin/para_image_parra_mpi
+echo "=== HOSTFILE ==="
+cat /shared/hosts
+echo "=== NODE1 ==="
+ssh node1 "hostname; uname -m; ls /shared/proyecto/img | head; file /shared/proyecto/c_backend/bin/para_image_parra_mpi"
+echo "=== NODE2 ==="
+ssh node2 "hostname; uname -m; ls /shared/proyecto/img | head; file /shared/proyecto/c_backend/bin/para_image_parra_mpi"
+echo "=== NODE3 ==="
+ssh node3 "hostname; uname -m; ls /shared/proyecto/img | head; file /shared/proyecto/c_backend/bin/para_image_parra_mpi"
+echo "=== MPI HOSTNAME TEST ==="
+mpirun --oversubscribe -np 8 --hostfile /shared/hosts --map-by node hostname
+```
+
+**Si todo esto funciona, el cluster está listo para ejecutar el procesamiento de imágenes.**
+
+---
