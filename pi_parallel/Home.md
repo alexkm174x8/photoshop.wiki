@@ -476,3 +476,665 @@ Por otro lado, en los equipos con Apple Silicon (M1, M2 y M4), el comportamiento
 En conjunto, los resultados demuestran que incrementar el número de threads no garantiza una mejora en el rendimiento. Existe un punto a partir del cual el costo de gestionar la paralelización supera los beneficios, por lo que es fundamental identificar el número óptimo de threads para cada sistema y tipo de carga de trabajo.
 
 ---
+
+## BMP Parallel Studio — Procesamiento paralelo de imágenes BMP con OpenMP y MPI
+
+### Descripción del proyecto
+
+**BMP Parallel Studio** es una aplicación académica para el procesamiento paralelo de imágenes en formato BMP. Combina un backend en C con paralelización a nivel de tareas (OpenMP) y distribución en cluster (MPI), con una interfaz gráfica en Python (PySide6) que permite al usuario cargar, configurar y ejecutar el procesamiento de forma visual.
+
+El sistema soporta hasta **10 imágenes BMP** por ejecución y aplica hasta **6 transformaciones** distintas de forma concurrente.
+
+---
+
+### Objetivo
+
+Permitir que el usuario cargue hasta 10 imágenes BMP de 24 bits, seleccione uno o varios filtros de transformación y procese el lote completo desde la interfaz gráfica, aprovechando la paralelización con OpenMP (local) o la distribución en cluster con MPI (remoto).
+
+---
+
+### Estructura del proyecto
+
+```
+proyecto/
+├── gui/                            # Interfaz gráfica (Python + PySide6)
+│   ├── main.py                     # Punto de entrada de la aplicación
+│   ├── main_window.py              # Ventana principal, validaciones y ejecución
+│   ├── about_dialog.py             # Diálogo modal "Acerca de"
+│   └── styles.qss                  # Hoja de estilos Qt (apariencia visual)
+├── core/                           # Capa de integración Python → C
+│   └── backend_wrapper.py          # Wrapper: construye comandos, ejecuta binario, parsea resultado
+├── c_backend/                      # Backend de procesamiento en C
+│   ├── src/
+│   │   ├── bmp_processor.c         # Procesador OpenMP (local)
+│   │   └── bmp_processor_mpi.c     # Procesador MPI (cluster)
+│   ├── include/
+│   │   ├── bmp_filters_core.h      # Filtros: vg, vc, dc
+│   │   └── bmp_filters_extended.h  # Filtros: hg, hc, dg + utilidades
+│   └── bin/                        # Binarios compilados (generados)
+├── img/                            # Imágenes BMP de entrada (hasta 10)
+├── outputs/                        # Carpeta de salida por defecto
+├── commands.md                     # Guía paso a paso para configurar cluster MPI
+├── master_setup.md                 # Setup específico para el nodo maestro
+├── nodes_setup.md                  # Setup específico para los nodos worker
+├── logo_tec.png                    # Logo institucional (mostrado en GUI)
+├── logo.webp                       # Logo adicional del proyecto
+├── .gitignore                      # Exclusiones de Git
+└── README.md                       # Documentación general del proyecto
+```
+
+---
+
+### Stack tecnológico
+
+<table>
+  <thead>
+    <tr>
+      <th>Capa</th>
+      <th>Tecnología</th>
+      <th>Propósito</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Backend local</td>
+      <td>C + OpenMP</td>
+      <td>Procesamiento paralelo de filtros BMP por secciones</td>
+    </tr>
+    <tr>
+      <td>Backend distribuido</td>
+      <td>C + MPI (OpenMPI)</td>
+      <td>Distribución de tareas en cluster de máquinas</td>
+    </tr>
+    <tr>
+      <td>Interfaz gráfica</td>
+      <td>Python 3.10+ + PySide6</td>
+      <td>Carga de imágenes, selección de filtros, ejecución y resultados</td>
+    </tr>
+    <tr>
+      <td>Integración</td>
+      <td>subprocess (Python)</td>
+      <td>Wrapper que traduce la solicitud GUI a línea de comandos</td>
+    </tr>
+    <tr>
+      <td>Estilos</td>
+      <td>QSS (Qt Style Sheets)</td>
+      <td>Apariencia visual de la aplicación</td>
+    </tr>
+  </tbody>
+</table>
+
+---
+
+### Requisitos del sistema
+
+- Python 3.10 o superior
+- PySide6 (`pip install PySide6`)
+- Compilador C con soporte OpenMP (gcc con `-fopenmp`)
+- OpenMPI (`openmpi-bin`, `libopenmpi-dev`) — solo para modo cluster
+- SSH sin contraseña entre nodos — solo para modo cluster
+
+---
+
+### Las 6 transformaciones implementadas
+
+<table>
+  <thead>
+    <tr>
+      <th>Código</th>
+      <th>Nombre</th>
+      <th>Función C</th>
+      <th>Header</th>
+      <th>Descripción</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>vg</code></td>
+      <td>Inversión vertical gris</td>
+      <td><code>inv_img()</code></td>
+      <td><code>bmp_filters_core.h</code></td>
+      <td>Voltea la imagen verticalmente y convierte a escala de grises con luminancia perceptual</td>
+    </tr>
+    <tr>
+      <td><code>vc</code></td>
+      <td>Inversión vertical color</td>
+      <td><code>inv_img_color()</code></td>
+      <td><code>bmp_filters_core.h</code></td>
+      <td>Voltea la imagen verticalmente conservando los canales RGB originales</td>
+    </tr>
+    <tr>
+      <td><code>hg</code></td>
+      <td>Espejo horizontal gris</td>
+      <td><code>inv_img_grey_horizontal()</code></td>
+      <td><code>bmp_filters_extended.h</code></td>
+      <td>Refleja horizontalmente (izquierda ↔ derecha) y convierte a escala de grises</td>
+    </tr>
+    <tr>
+      <td><code>hc</code></td>
+      <td>Espejo horizontal color</td>
+      <td><code>inv_img_color_horizontal()</code></td>
+      <td><code>bmp_filters_extended.h</code></td>
+      <td>Refleja horizontalmente conservando colores originales</td>
+    </tr>
+    <tr>
+      <td><code>dg</code></td>
+      <td>Desenfoque gris</td>
+      <td><code>desenfoque()</code></td>
+      <td><code>bmp_filters_extended.h</code></td>
+      <td>Box blur separable en dos pasadas sobre imagen convertida a gris</td>
+    </tr>
+    <tr>
+      <td><code>dc</code></td>
+      <td>Desenfoque color</td>
+      <td><code>desenfoque_color()</code></td>
+      <td><code>bmp_filters_core.h</code></td>
+      <td>Box blur separable en dos pasadas conservando los canales RGB</td>
+    </tr>
+  </tbody>
+</table>
+
+**Fórmula de luminancia perceptual** (usada en `vg`, `hg`, `dg`):
+
+```
+gray = 0.21 × R + 0.72 × G + 0.07 × B
+```
+
+**Algoritmo de desenfoque (box blur separable):**
+- **Pasada 1 — Horizontal:** promedia `kernel_size` píxeles consecutivos en cada fila.
+- **Pasada 2 — Vertical:** promedia `kernel_size` píxeles consecutivos en cada columna sobre el resultado de la pasada 1.
+- El radio efectivo es `k = kernel_size / 2` píxeles a cada lado del centro.
+- El kernel debe ser un entero positivo e impar.
+
+---
+
+### Backend C — Procesador OpenMP (`bmp_processor.c`)
+
+Este archivo implementa el procesamiento local de imágenes BMP con paralelización a nivel de secciones OpenMP.
+
+**Configuración global:**
+
+```c
+#define NUM_THREADS 18
+#define MAX_IMAGES  10
+#define MAX_PATH_LEN 1024
+```
+
+**Estructura `FilterSelection`:** almacena banderas booleanas para los 6 filtros, parseadas desde el argumento `--filters` del CLI.
+
+**Flujo principal (`main`):**
+
+1. Parseo de argumentos CLI: `--output`, `--filters`, `--kernel-gray`, `--kernel-color`, y rutas de imágenes.
+2. Validación de entradas: extensión `.bmp`, existencia de carpeta de salida, kernels impares.
+3. Configura OpenMP con `omp_set_num_threads(18)` e inicia cronómetro.
+4. Para cada imagen, ejecuta los 6 filtros en **secciones paralelas** (`#pragma omp parallel sections`), donde cada sección es independiente.
+5. Imprime `TOTAL_TIME=<valor>` y `OUTPUT_DIR=<ruta>` por `stdout` para que Python lo parsee.
+
+**Funciones utilitarias:**
+
+<table>
+  <thead>
+    <tr><th>Función</th><th>Propósito</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>print_usage()</code></td><td>Muestra ayuda de uso del programa</td></tr>
+    <tr><td><code>is_valid_kernel()</code></td><td>Valida que el kernel sea positivo e impar</td></tr>
+    <tr><td><code>directory_exists()</code></td><td>Verifica existencia de un directorio con <code>stat()</code></td></tr>
+    <tr><td><code>ensure_directory()</code></td><td>Crea la carpeta de salida si no existe</td></tr>
+    <tr><td><code>ends_with_bmp()</code></td><td>Valida extensión <code>.bmp</code> (case-insensitive)</td></tr>
+    <tr><td><code>file_basename()</code></td><td>Extrae nombre de archivo sin directorios</td></tr>
+    <tr><td><code>build_output_path()</code></td><td>Construye ruta de salida: <code>&lt;output_dir&gt;/&lt;nombre&gt;_&lt;sufijo&gt;.bmp</code></td></tr>
+    <tr><td><code>parse_filters()</code></td><td>Convierte cadena <code>"vg,dc,hg"</code> a flags booleanos</td></tr>
+    <tr><td><code>parse_int()</code></td><td>Parser robusto de enteros para valores de kernel</td></tr>
+  </tbody>
+</table>
+
+**Compilación:**
+
+```bash
+# Desde proyecto/
+# Windows (MinGW):
+mkdir c_backend\bin
+gcc -fopenmp c_backend/src/bmp_processor.c -o c_backend/bin/para_image_parra.exe
+
+# Linux/macOS:
+mkdir -p c_backend/bin
+gcc -fopenmp c_backend/src/bmp_processor.c -o c_backend/bin/para_image_parra
+```
+
+---
+
+### Backend C — Procesador MPI (`bmp_processor_mpi.c`)
+
+Este archivo implementa el procesamiento distribuido en cluster mediante MPI. Usa un modelo de **distribución estática por imágenes**: cada rank procesa un subconjunto de imágenes asignado por round-robin (`i % size == rank`).
+
+**Constantes:**
+
+```c
+#define MAX_IMAGES  10
+#define MAX_PATH_LEN 1024
+#define BUF_SIZE    4096
+#define NODE_NAME_LEN 256
+```
+
+**Flujo principal (`main`):**
+
+1. `MPI_Init_thread()` con nivel `MPI_THREAD_SERIALIZED`.
+2. `MPI_Gather()` recoge los nombres de nodo de todos los ranks.
+3. Solo rank 0 parsea y valida los argumentos CLI.
+4. `MPI_Bcast()` difunde a todos los ranks: `output_dir`, kernels, filtros e imágenes.
+5. Si solo hay 1 proceso MPI, ejecuta los filtros localmente de forma secuencial (fallback).
+6. Si hay múltiples procesos, cada rank procesa las imágenes cuyo índice le corresponde por round-robin.
+7. Cada tarea individual se cronometra y se reporta con logs estructurados.
+8. `MPI_Barrier()` sincroniza todos los ranks; `MPI_Reduce()` cuenta tareas fallidas.
+9. Rank 0 imprime `TOTAL_TIME`, `OUTPUT_DIR` y `MPI_BACKEND_VERSION`.
+
+**Funciones adicionales (respecto al procesador OpenMP):**
+
+<table>
+  <thead>
+    <tr><th>Función</th><th>Propósito</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>execute_task()</code></td><td>Ejecuta un filtro sobre una imagen; verifica existencia de E/S</td></tr>
+    <tr><td><code>is_error_result()</code></td><td>Detecta si el resultado contiene <code>ERR\t</code></td></tr>
+    <tr><td><code>parse_task_for_log()</code></td><td>Extrae imagen y filtro de una cadena de tarea para logging</td></tr>
+    <tr><td><code>print_dispatch_log()</code></td><td>Imprime log <code>DISPATCH</code> con source/target rank, imagen y filtro</td></tr>
+    <tr><td><code>print_complete_log()</code></td><td>Imprime log <code>COMPLETE</code> con rank, nodo y resultado</td></tr>
+    <tr><td><code>print_image_assign_log()</code></td><td>Imprime log <code>IMAGE_ASSIGN</code> con rank, nodo, imagen y filtros</td></tr>
+    <tr><td><code>wrap_result_with_meta()</code></td><td>Envuelve resultado con metadatos: nodo, imagen, filtro y tiempo</td></tr>
+  </tbody>
+</table>
+
+**Formato de logs estructurados:**
+
+```
+IMAGE_ASSIGN rank=0 node=master image=/shared/proyecto/img/1.bmp filters=vg,hc
+COMPLETE rank=0 node=master worker=master	image=/shared/...	filter=vg	seconds=1.234	OK	/shared/.../1_vg.bmp
+TOTAL_TIME=5.678901
+OUTPUT_DIR=/shared/proyecto/outputs
+MPI_BACKEND_VERSION=image-distribution-v2
+```
+
+**Compilación:**
+
+```bash
+# Desde proyecto/
+mkdir -p c_backend/bin
+mpicc -fopenmp c_backend/src/bmp_processor_mpi.c -o c_backend/bin/para_image_parra_mpi
+```
+
+**Ejecución en cluster:**
+
+```bash
+mpirun --hostfile machinefile -np 4 c_backend/bin/para_image_parra_mpi \
+  --output outputs --filters vg,hc img/example.bmp
+
+# Con filtros de desenfoque:
+mpirun --hostfile machinefile -np 4 c_backend/bin/para_image_parra_mpi \
+  --output outputs --filters vg,hc,dg,dc --kernel-gray 3 --kernel-color 3 img/example.bmp
+```
+
+---
+
+### Filtros — `bmp_filters_core.h`
+
+Header que implementa tres filtros como funciones `static` incluidas directamente en `bmp_processor.c`:
+
+**Funciones de utilería:**
+
+- `calcular_padding(ancho)` — Calcula bytes de relleno por fila BMP: `(4 - (ancho * 3) % 4) % 4`.
+- `manejar_encabezado(in, out, &ancho, &alto, &offset)` — Lee los 14 bytes del file header + DIB header, los copia al archivo de salida y extrae ancho, alto y offset.
+
+**Filtros implementados:**
+
+1. **`inv_img(output_path, input_path)`** — Filtro `vg`: lee todas las filas convirtiendo a gris, las escribe en orden inverso (última fila primero).
+2. **`inv_img_color(output_path, input_path)`** — Filtro `vc`: lee todos los píxeles separando canales B, G, R en tres arreglos, escribe filas en orden inverso con colores intactos.
+3. **`desenfoque_color(input_path, output_path, kernel_size)`** — Filtro `dc`: box blur separable en dos pasadas (horizontal → vertical) sobre imagen a color. Usa tres buffers: `input_rows`, `temp_rows`, `output_rows`.
+
+**Formato BMP asumido:** 24 bits por píxel (3 bytes: B, G, R), padding a múltiplo de 4 bytes por fila.
+
+---
+
+### Filtros — `bmp_filters_extended.h`
+
+Header complementario con tres filtros adicionales y dos utilidades:
+
+**Funciones de utilería:**
+
+- `manejar_encabezado_1()` — Duplicado de `manejar_encabezado()` para independencia de headers.
+- `gray_img()` — Conversión a gris sin transformación geométrica (declarada pero no usada en el flujo principal; conservada para usos futuros).
+
+**Filtros implementados:**
+
+1. **`inv_img_grey_horizontal(output_path, input_path)`** — Filtro `hg`: refleja horizontalmente (columnas en orden inverso) y convierte a gris. Usa arreglo lineal `pixels[fila * ancho + columna]`.
+2. **`inv_img_color_horizontal(output_path, input_path)`** — Filtro `hc`: refleja horizontalmente conservando colores. Usa tres arreglos lineales separados (B, G, R).
+3. **`desenfoque(input_path, output_path, kernel_size)`** — Filtro `dg`: convierte a gris in-place y luego aplica box blur separable en dos pasadas.
+
+**Diferencia clave con `bmp_filters_core.h`:**
+- Core: inversión **VERTICAL** (filas en orden inverso).
+- Extended: inversión **HORIZONTAL** (columnas en orden inverso dentro de cada fila).
+
+---
+
+### Integración Python → C — `backend_wrapper.py`
+
+Este módulo conecta la GUI (Python) con el ejecutable C. Define tres componentes principales:
+
+#### Clase `ProcessingRequest` (dataclass)
+
+Parámetros de una solicitud de procesamiento, construida por `MainWindow.validate_request()`:
+
+<table>
+  <thead>
+    <tr><th>Atributo</th><th>Tipo</th><th>Descripción</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>image_paths</code></td><td><code>list[str]</code></td><td>Rutas absolutas a los archivos .bmp a procesar</td></tr>
+    <tr><td><code>output_dir</code></td><td><code>str</code></td><td>Carpeta donde se guardan las imágenes procesadas</td></tr>
+    <tr><td><code>filters</code></td><td><code>list[str]</code></td><td>Códigos de filtro seleccionados (ej: <code>["vg", "hg", "dc"]</code>)</td></tr>
+    <tr><td><code>kernel_gray</code></td><td><code>int | None</code></td><td>Kernel para filtro <code>dg</code> (solo si <code>dg</code> activo)</td></tr>
+    <tr><td><code>kernel_color</code></td><td><code>int | None</code></td><td>Kernel para filtro <code>dc</code> (solo si <code>dc</code> activo)</td></tr>
+    <tr><td><code>use_mpi</code></td><td><code>bool</code></td><td>Usar cluster MPI en vez de ejecución local</td></tr>
+    <tr><td><code>mpi_processes</code></td><td><code>int</code></td><td>Número de procesos MPI solicitados (default: 4)</td></tr>
+    <tr><td><code>mpi_hostfile</code></td><td><code>str</code></td><td>Ruta al archivo de hosts MPI</td></tr>
+    <tr><td><code>mpi_oversubscribe</code></td><td><code>bool</code></td><td>Activar flag <code>--oversubscribe</code> de mpirun</td></tr>
+    <tr><td><code>mpi_map_by</code></td><td><code>str</code></td><td>Estrategia de mapeo MPI (ej: <code>"node"</code>)</td></tr>
+    <tr><td><code>mpi_shared_root</code></td><td><code>str</code></td><td>Ruta raíz compartida en el cluster (ej: <code>/shared/proyecto</code>)</td></tr>
+    <tr><td><code>mpi_auto_detect_nodes</code></td><td><code>bool</code></td><td>Auto-detectar nodos disponibles antes de ejecutar</td></tr>
+  </tbody>
+</table>
+
+#### Clase `ProcessingResult` (dataclass)
+
+Resultado devuelto tras una ejecución exitosa:
+
+<table>
+  <thead>
+    <tr><th>Atributo</th><th>Tipo</th><th>Descripción</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>execution_time</code></td><td><code>float</code></td><td>Tiempo total en segundos (de <code>TOTAL_TIME=</code>)</td></tr>
+    <tr><td><code>output_dir</code></td><td><code>str</code></td><td>Carpeta de salida (de <code>OUTPUT_DIR=</code>)</td></tr>
+    <tr><td><code>stdout</code></td><td><code>str</code></td><td>Salida estándar completa del proceso C</td></tr>
+    <tr><td><code>stderr</code></td><td><code>str</code></td><td>Salida de error del proceso C</td></tr>
+    <tr><td><code>command</code></td><td><code>list[str]</code></td><td>Comando exacto ejecutado vía subprocess</td></tr>
+  </tbody>
+</table>
+
+#### Clase `BackendRunner`
+
+Traduce un `ProcessingRequest` en una llamada al ejecutable C:
+
+1. Resuelve la ruta del ejecutable (local u MPI, con fallbacks).
+2. Construye la línea de comandos: `[ejecutable, --output, --filters, --kernel-gray, --kernel-color, imágenes...]`.
+3. En modo MPI: envuelve el comando con `mpirun --hostfile ... -np ...`.
+4. **Auto-detección de nodos:** si `mpi_auto_detect_nodes` está activo, verifica cada host del hostfile por SSH, genera un hostfile temporal con solo los nodos vivos y ajusta `np` a los slots disponibles.
+5. Ejecuta el proceso con `subprocess.Popen`, captura stdout línea a línea y parsea `TOTAL_TIME` con regex.
+6. Devuelve `ProcessingResult` o lanza `BackendError`.
+
+**Resolución de rutas del ejecutable:**
+
+```
+c_backend/bin/para_image_parra       ← local OpenMP
+c_backend/bin/para_image_parra_mpi   ← cluster MPI
+c_backend/para_image_parra.exe       ← fallback Windows
+```
+
+---
+
+### Interfaz gráfica — Módulo `gui/`
+
+#### `main.py` — Punto de entrada
+
+Inicializa la aplicación Qt, carga la hoja de estilos `styles.qss` y muestra la ventana principal `MainWindow`. No contiene lógica de negocio.
+
+```bash
+# Ejecución desde proyecto/
+python3 gui/main.py       # Linux/macOS
+python gui/main.py        # Windows
+```
+
+#### `main_window.py` — Ventana principal
+
+Archivo de mayor extensión (~1100 líneas). Contiene toda la lógica de la interfaz:
+
+**Clases definidas:**
+
+<table>
+  <thead>
+    <tr><th>Clase</th><th>Propósito</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>DropArea</code></td><td>Widget de drag & drop para archivos BMP. Emite señal <code>files_dropped</code></td></tr>
+    <tr><td><code>ProcessingWorker</code></td><td>Worker que ejecuta <code>BackendRunner.run()</code> en un <code>QThread</code> separado</td></tr>
+    <tr><td><code>ValidationResult</code></td><td>Resultado de validación: <code>ProcessingRequest</code> o mensaje de error</td></tr>
+    <tr><td><code>MainWindow</code></td><td>Ventana principal que orquesta toda la UI, validaciones y ejecución</td></tr>
+  </tbody>
+</table>
+
+**Layout de `MainWindow`:**
+
+- **Panel izquierdo** (proporción 5): carga de imágenes BMP.
+  - Logo institucional (`logo_tec.png`)
+  - `DropArea` — zona de arrastre
+  - Botones: `Agregar BMP`, `Quitar selección`, `Limpiar lista`
+  - `QListWidget` con selección múltiple
+  - Contador: `N / 10 imágenes cargadas`
+
+- **Panel derecho** (proporción 4): opciones de procesamiento.
+  - Grupo `Transformaciones`: checkbox "Todas" + 6 checkboxes individuales en grid 2×3
+  - Grupo `Kernels de desenfoque`: 2 spinboxes (gris y color, rango 1–999, paso 2, default 27)
+  - Grupo `Ejecución MPI`: modo, procesos, hostfile, shared root, auto-detección, oversubscribe, map-by
+  - Grupo `Salida y resultado`: carpeta de salida, tiempo total, logs, resumen por nodo
+  - Botones: `Ejecutar` (primario), `Cancelar`
+
+**Flujo de ejecución:**
+
+1. Usuario carga imágenes (drag & drop o selector).
+2. Selecciona filtros y configura kernels.
+3. Presiona `Ejecutar`.
+4. `validate_request()` verifica: ≥1 imagen, ≤10 imágenes, ≥1 filtro, kernels impares, carpeta válida.
+5. Se crea `ProcessingWorker` en un `QThread` separado.
+6. Worker llama `BackendRunner.run(request)`.
+7. Al finalizar, `on_processing_finished()` muestra tiempo, logs y resumen por nodo.
+
+**Validaciones implementadas:**
+
+- Solo archivos `.bmp` (case-insensitive).
+- Máximo 10 imágenes por ejecución.
+- Al menos una imagen cargada.
+- Al menos un filtro seleccionado.
+- Kernel impar y positivo para `dg`/`dc`.
+- Carpeta de salida válida.
+- En modo MPI: hostfile, shared root y map-by requeridos.
+
+#### `about_dialog.py` — Diálogo "Acerca de"
+
+Modal con información del equipo y la materia:
+
+- Título con estilo `aboutTitle`
+- Cuerpo: TC3003B, Tecnológico de Monterrey, Campus Puebla, Abril 2026
+- Equipo: Estefanía Antonio Villaseca, Miranda Eugenia Colorado Arróniz, Alejandro Kong Montoya, Sofía Zugasti Delgado
+- Logo institucional inferior
+- Botón OK para cerrar
+
+#### `styles.qss` — Hoja de estilos
+
+Define la apariencia visual completa de la aplicación con un tema verde institucional:
+
+<table>
+  <thead>
+    <tr><th>Elemento</th><th>Estilo principal</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>QMainWindow</code></td><td>Fondo <code>#f4f7f3</code> (gris verdoso claro)</td></tr>
+    <tr><td><code>#card</code></td><td>Fondo blanco, borde redondeado 18px, borde sutil</td></tr>
+    <tr><td><code>#dropArea</code></td><td>Fondo <code>#eef8f4</code>, borde punteado verde, altura mínima 170px</td></tr>
+    <tr><td><code>#primaryButton</code></td><td>Fondo verde oscuro <code>#1e6f58</code>, texto blanco</td></tr>
+    <tr><td><code>#aboutDialog</code></td><td>Fondo oscuro <code>#18312b</code>, texto blanco</td></tr>
+    <tr><td><code>QGroupBox</code></td><td>Borde redondeado 14px, fondo <code>#fbfcfb</code></td></tr>
+    <tr><td><code>QListWidget::item:selected</code></td><td>Fondo <code>#d7ebe2</code>, verde suave</td></tr>
+  </tbody>
+</table>
+
+---
+
+### Flujo de datos completo: GUI → Backend → Resultado
+
+```
+Usuario (GUI)
+    │
+    ├─ Carga BMP (drag & drop / selector)
+    ├─ Selecciona filtros (vg, vc, hg, hc, dg, dc)
+    ├─ Configura kernels (si dg/dc)
+    ├─ Elige carpeta de salida
+    │
+    ▼
+MainWindow.validate_request()
+    │
+    ▼
+ProcessingRequest {image_paths, output_dir, filters, kernel_gray, kernel_color, ...}
+    │
+    ▼
+BackendRunner.run(request)
+    │
+    ├─ Construye línea de comandos
+    ├─ (MPI) Auto-detecta nodos disponibles
+    ├─ subprocess.Popen([ejecutable, --output, --filters, ...imágenes])
+    │
+    ▼
+Backend C (bmp_processor.c ó bmp_processor_mpi.c)
+    │
+    ├─ Parsea argumentos
+    ├─ Procesa imágenes (OpenMP sections / MPI distribution)
+    ├─ stdout: "TOTAL_TIME=0.003241\nOUTPUT_DIR=/ruta"
+    │
+    ▼
+ProcessingResult {execution_time, output_dir, stdout, stderr, command}
+    │
+    ▼
+MainWindow.on_processing_finished(result)
+    │
+    ├─ Muestra tiempo total
+    ├─ Muestra logs DISPATCH/COMPLETE
+    ├─ Genera resumen por nodo
+    └─ QMessageBox con resultado final
+```
+
+---
+
+### Convención de nombres de salida
+
+Formato: `<nombre_original>_<acrónimo>.bmp`
+
+<table>
+  <thead>
+    <tr><th>Entrada</th><th>Filtro</th><th>Salida</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>Fotoa.bmp</code></td><td><code>vg</code></td><td><code>Fotoa_vg.bmp</code></td></tr>
+    <tr><td><code>Fotoa.bmp</code></td><td><code>vc</code></td><td><code>Fotoa_vc.bmp</code></td></tr>
+    <tr><td><code>Fotoa.bmp</code></td><td><code>hg</code></td><td><code>Fotoa_hg.bmp</code></td></tr>
+    <tr><td><code>Fotoa.bmp</code></td><td><code>hc</code></td><td><code>Fotoa_hc.bmp</code></td></tr>
+    <tr><td><code>Fotoa.bmp</code></td><td><code>dg</code></td><td><code>Fotoa_dg.bmp</code></td></tr>
+    <tr><td><code>Fotoa.bmp</code></td><td><code>dc</code></td><td><code>Fotoa_dc.bmp</code></td></tr>
+  </tbody>
+</table>
+
+---
+
+### Configuración del cluster MPI
+
+El proyecto incluye tres guías de configuración para el cluster:
+
+#### Resumen de `commands.md` — Guía general paso a paso
+
+Cubre la configuración completa de un cluster MPI con 1 nodo maestro + 3 nodos workers sobre Ubuntu:
+
+1. Actualizar Ubuntu
+2. Instalar OpenMPI y SSH
+3. Configurar hostnames (`master`, `node1`, `node2`, `node3`)
+4. Asignar IPs fijas con netplan (`192.168.1.10` a `192.168.1.13`)
+5. Configurar `/etc/hosts` en todas las máquinas
+6. Probar conectividad con `ping`
+7. Configurar SSH sin contraseña (`ssh-keygen` + `ssh-copy-id`)
+8. Desactivar firewall (`ufw disable`)
+9. Crear `machinefile` con slots por nodo
+10. Crear y compilar programa MPI de prueba (`hello.c`)
+11. Ejecutar en cluster con `mpirun --hostfile machinefile -np 8 ./hello`
+
+#### Resumen de `master_setup.md` — Setup del nodo maestro
+
+Incluye todo lo de `commands.md` más:
+
+- Compilación del backend MPI para procesamiento de imágenes
+- Instrucciones de ejecución del backend en cluster con filtros y kernels
+- Utilidades: verificar CPUs, ver nodos activos, apagar cluster remotamente
+
+#### Resumen de `nodes_setup.md` — Setup de nodos worker
+
+Cubre lo esencial para cada nodo:
+
+- Instalación de dependencias
+- Hostname e IP fija
+- `/etc/hosts` y prueba de red
+- Verificación de la carpeta compartida y binario MPI
+- Compilación local del backend si el binario no existe
+
+**Topología del cluster:**
+
+<table>
+  <thead>
+    <tr><th>Máquina</th><th>Hostname</th><th>IP fija</th><th>Slots</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Maestro</td><td><code>master</code></td><td><code>192.168.1.10</code></td><td>2</td></tr>
+    <tr><td>Nodo 1</td><td><code>node1</code></td><td><code>192.168.1.11</code></td><td>2</td></tr>
+    <tr><td>Nodo 2</td><td><code>node2</code></td><td><code>192.168.1.12</code></td><td>2</td></tr>
+    <tr><td>Nodo 3</td><td><code>node3</code></td><td><code>192.168.1.13</code></td><td>2</td></tr>
+  </tbody>
+</table>
+
+> **Importante:** Las rutas de `img/`, `outputs/` y `c_backend/bin/para_image_parra_mpi` deben existir en la misma ruta en la maestra y en todos los nodos (filesystem compartido).
+
+---
+
+### Conexión técnica entre GUI y backend
+
+<table>
+  <thead>
+    <tr><th>Paso</th><th>Componente</th><th>Acción</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>1</td><td>GUI (<code>MainWindow</code>)</td><td>Construye <code>ProcessingRequest</code> con valores de la UI</td></tr>
+    <tr><td>2</td><td>Wrapper (<code>BackendRunner</code>)</td><td>Arma línea de comandos y ejecuta binario C con <code>subprocess</code></td></tr>
+    <tr><td>3</td><td>Backend C</td><td>Procesa imágenes en paralelo y responde por <code>stdout</code></td></tr>
+    <tr><td>4</td><td>Wrapper</td><td>Parsea <code>TOTAL_TIME=&lt;valor&gt;</code> y <code>OUTPUT_DIR=&lt;ruta&gt;</code></td></tr>
+    <tr><td>5</td><td>GUI</td><td>Muestra tiempo, logs y resumen por nodo al usuario</td></tr>
+  </tbody>
+</table>
+
+---
+
+### Imágenes de entrada y salida
+
+La carpeta `img/` contiene 10 imágenes BMP de gran formato (12–23 MB cada una) usadas como datos de prueba:
+
+<table>
+  <thead>
+    <tr><th>Archivo</th><th>Tamaño aproximado</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>1.bmp</code></td><td>~12.4 MB</td></tr>
+    <tr><td><code>2.bmp</code></td><td>~14.6 MB</td></tr>
+    <tr><td><code>3.bmp</code></td><td>~12.0 MB</td></tr>
+    <tr><td><code>4.bmp</code> – <code>8.bmp</code></td><td>~11.4 MB c/u</td></tr>
+    <tr><td><code>9.bmp</code></td><td>~16.5 MB</td></tr>
+    <tr><td><code>10.bmp</code></td><td>~21.8 MB</td></tr>
+  </tbody>
+</table>
+
+La carpeta `outputs/` almacena los resultados con la convención `<nombre>_<filtro>.bmp`. En la ejecución actual se generaron 30 archivos (10 imágenes × 3 filtros: `hg`, `vc`, `vg`).
+
+---
