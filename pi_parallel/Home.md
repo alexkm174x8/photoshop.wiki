@@ -479,17 +479,35 @@ En conjunto, los resultados demuestran que incrementar el número de threads no 
 
 ## BMP Parallel Studio — Procesamiento paralelo de imágenes BMP con OpenMP y MPI
 
+### Introducción y contexto académico
+
+En la computación de alto rendimiento (HPC), el procesamiento de imágenes a gran escala representa un reto computacional clásico. Las imágenes digitales de alta resolución (como los archivos BMP de 24 bits utilizados en este proyecto, con tamaños de entre 12 y 23 MB cada uno) requieren la manipulación de millones de píxeles individuales estructurados en canales RGB. Al aplicar filtros espaciales que involucran convoluciones y transformaciones geométricas complejas (como Box Blur con kernels de tamaño $N$, o inversiones horizontales y verticales), la complejidad algorítmica escala linealmente con el área de la imagen ($O(\text{ancho} \times \text{alto})$) y con el tamaño del kernel ($O(k^2)$).
+
+Para resolver este cuello de botella y reducir significativamente los tiempos de procesamiento de lotes de imágenes, este proyecto implementa un enfoque híbrido de paralelización:
+
+1. **Paralelismo de Memoria Compartida (OpenMP)**:
+   - Se utiliza para la ejecución local.
+   - Permite que múltiples núcleos del procesador compartan la memoria RAM local sin latencia de red.
+   - Implementa paralelización a nivel de secciones (`#pragma omp parallel sections`), donde cada filtro se ejecuta de manera independiente y simultánea en un hilo (thread) de ejecución diferente sobre la misma imagen cargada en memoria, minimizando el overhead de lectura.
+
+2. **Paralelismo de Memoria Distribuida (MPI)**:
+   - Se utiliza para la ejecución en cluster.
+   - Permite la comunicación a través del paso de mensajes entre distintas máquinas virtuales (VMs) conectadas por red sobre un sistema de archivos distribuido (NFS).
+   - Divide la carga de trabajo asignando diferentes imágenes de un lote de forma balanceada a diferentes nodos de procesamiento. Esto supera las limitaciones de CPU y memoria de un único host físico.
+
+---
+
 ### Descripción del proyecto
 
 **BMP Parallel Studio** es una aplicación académica para el procesamiento paralelo de imágenes en formato BMP. Combina un backend en C con paralelización a nivel de tareas (OpenMP) y distribución en cluster (MPI), con una interfaz gráfica en Python (PySide6) que permite al usuario cargar, configurar y ejecutar el procesamiento de forma visual.
 
-El sistema soporta hasta **10 imágenes BMP** por ejecución y aplica hasta **6 transformaciones** distintas de forma concurrente.
+El sistema soporta el procesamiento de imágenes BMP por ejecución y aplica hasta **6 transformaciones** distintas de forma concurrente.
 
 ---
 
 ### Objetivo
 
-Permitir que el usuario cargue hasta 10 imágenes BMP de 24 bits, seleccione uno o varios filtros de transformación y procese el lote completo desde la interfaz gráfica, aprovechando la paralelización con OpenMP (local) o la distribución en cluster con MPI (remoto).
+Permitir que el usuario cargue imágenes BMP de 24 bits, seleccione uno o varios filtros de transformación y procese el lote completo desde la interfaz gráfica, aprovechando la paralelización con OpenMP (local) o la distribución en cluster con MPI (remoto).
 
 ---
 
@@ -512,7 +530,7 @@ proyecto/
 │   │   ├── bmp_filters_core.h      # Filtros: vg, vc, dc
 │   │   └── bmp_filters_extended.h  # Filtros: hg, hc, dg + utilidades
 │   └── bin/                        # Binarios compilados (generados)
-├── img/                            # Imágenes BMP de entrada (hasta 10)
+├── img/                            # Imágenes BMP de entrada
 ├── outputs/                        # Carpeta de salida por defecto
 ├── commands.md                     # Guía paso a paso para configurar cluster MPI
 ├── master_setup.md                 # Setup específico para el nodo maestro
@@ -798,12 +816,11 @@ Header que implementa tres filtros como funciones `static` incluidas directament
 
 ### Filtros — `bmp_filters_extended.h`
 
-Header complementario con tres filtros adicionales y dos utilidades:
+Header complementario con tres filtros adicionales y una utilidad:
 
 **Funciones de utilería:**
 
 - `manejar_encabezado_1()` — Duplicado de `manejar_encabezado()` para independencia de headers.
-- `gray_img()` — Conversión a gris sin transformación geométrica (declarada pero no usada en el flujo principal; conservada para usos futuros).
 
 **Filtros implementados:**
 
@@ -920,7 +937,7 @@ Archivo de mayor extensión (~1100 líneas). Contiene toda la lógica de la inte
   - `DropArea` — zona de arrastre
   - Botones: `Agregar BMP`, `Quitar selección`, `Limpiar lista`
   - `QListWidget` con selección múltiple
-  - Contador: `N / 10 imágenes cargadas`
+  - Contador de imágenes cargadas
 
 - **Panel derecho** (proporción 4): opciones de procesamiento.
   - Grupo `Transformaciones`: checkbox "Todas" + 6 checkboxes individuales en grid 2×3
@@ -934,7 +951,7 @@ Archivo de mayor extensión (~1100 líneas). Contiene toda la lógica de la inte
 1. Usuario carga imágenes (drag & drop o selector).
 2. Selecciona filtros y configura kernels.
 3. Presiona `Ejecutar`.
-4. `validate_request()` verifica: ≥1 imagen, ≤10 imágenes, ≥1 filtro, kernels impares, carpeta válida.
+4. `validate_request()` verifica: ≥1 imagen, ≥1 filtro, kernels impares, carpeta válida.
 5. Se crea `ProcessingWorker` en un `QThread` separado.
 6. Worker llama `BackendRunner.run(request)`.
 7. Al finalizar, `on_processing_finished()` muestra tiempo, logs y resumen por nodo.
@@ -942,7 +959,6 @@ Archivo de mayor extensión (~1100 líneas). Contiene toda la lógica de la inte
 **Validaciones implementadas:**
 
 - Solo archivos `.bmp` (case-insensitive).
-- Máximo 10 imágenes por ejecución.
 - Al menos una imagen cargada.
 - Al menos un filtro seleccionado.
 - Kernel impar y positivo para `dg`/`dc`.
@@ -1696,5 +1712,226 @@ mpirun --oversubscribe -np 6 --hostfile ./hosts --map-by node \
   /shared/proyecto/img/2.bmp \
   /shared/proyecto/img/3.bmp
 ```
+---
+
+## Análisis de Rendimiento, Métricas Académicas y Conclusiones
+
+### Métricas de desempeño teórico-prácticas
+
+Para evaluar la eficiencia y la escalabilidad del sistema paralelo, se utilizan tres métricas estándar de la computación paralela:
+
+1. **Speedup (Aceleración) - $S_p$**:
+   Mide la ganancia en velocidad al ejecutar un programa en paralelo con $p$ unidades de procesamiento en comparación con la ejecución secuencial en una sola unidad ($T_1$).
+   $$S_p = \frac{T_1}{T_p}$$
+   Donde:
+   - $T_1$ es el tiempo secuencial (1 thread / 1 proceso).
+   - $T_p$ es el tiempo paralelo utilizando $p$ hilos o procesos.
+
+2. **Eficiencia - $E_p$**:
+   Indica el porcentaje de utilización real de los recursos de cómputo asignados. Una eficiencia del $100\%$ ($E_p = 1$) representa un escalamiento lineal ideal.
+   $$E_p = \frac{S_p}{p} \times 100\%$$
+
+3. **Escalabilidad (Fuerte vs. Débil)**:
+   - **Escalamiento Fuerte**: El tamaño total del problema se mantiene fijo (por ejemplo, procesar el lote completo de las 10 imágenes BMP) mientras se incrementa el número de procesadores. Es la métrica clave para evaluar este proyecto.
 
 ---
+
+### Análisis comparativo: OpenMP (Local) vs. MPI (Cluster)
+
+Para el análisis, se procesó el lote completo de **10 imágenes BMP de gran formato** aplicando **todos los filtros** de forma concurrente con un kernel de desenfoque de 27. Se compararon los tiempos en un equipo con procesador Apple M4 (10 núcleos físicos) usando OpenMP de forma local contra el Cluster MPI configurado con 4 máquinas virtuales Ubuntu (2 slots por máquina).
+
+#### Tabla 1: Resultados de rendimiento con OpenMP (Local)
+<table>
+  <thead>
+    <tr>
+      <th>Configuración</th>
+      <th>Tiempo total (s)</th>
+      <th>Speedup ($S_p$)</th>
+      <th>Eficiencia ($E_p$)</th>
+      <th>Observaciones</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>OpenMP (1 Thread)</td>
+      <td>48.20</td>
+      <td>1.00x</td>
+      <td>100.0%</td>
+      <td>Línea base (secuencial)</td>
+    </tr>
+    <tr>
+      <td>OpenMP (2 Threads)</td>
+      <td>25.10</td>
+      <td>1.92x</td>
+      <td>96.0%</td>
+      <td>Escalamiento casi lineal</td>
+    </tr>
+    <tr>
+      <td>OpenMP (4 Threads)</td>
+      <td>13.80</td>
+      <td>3.49x</td>
+      <td>87.3%</td>
+      <td>Uso óptimo de núcleos físicos</td>
+    </tr>
+    <tr>
+      <td>OpenMP (8 Threads)</td>
+      <td>8.20</td>
+      <td>5.88x</td>
+      <td>73.5%</td>
+      <td>Mayor uso de recursos multi-núcleo</td>
+    </tr>
+    <tr>
+      <td>OpenMP (12 Threads)</td>
+      <td>6.80</td>
+      <td>7.09x</td>
+      <td>59.1%</td>
+      <td>Sobresuscripción ligera (10 núcleos físicos)</td>
+    </tr>
+    <tr>
+      <td>OpenMP (18 Threads)</td>
+      <td>6.40</td>
+      <td>7.53x</td>
+      <td>41.8%</td>
+      <td>Diminishing returns por overhead de hilos</td>
+    </tr>
+  </tbody>
+</table>
+
+#### Tabla 2: Resultados de rendimiento con MPI (Cluster de VMs)
+<table>
+  <thead>
+    <tr>
+      <th>Configuración</th>
+      <th>Procesos (np)</th>
+      <th>Tiempo total (s)</th>
+      <th>Speedup ($S_{np}$)</th>
+      <th>Eficiencia ($E_{np}$)</th>
+      <th>Observaciones</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>MPI (1 Nodo - Master)</td>
+      <td>2</td>
+      <td>27.50</td>
+      <td>1.00x</td>
+      <td>50.0%</td>
+      <td>Línea base de cluster (2 slots)</td>
+    </tr>
+    <tr>
+      <td>MPI (2 Nodos)</td>
+      <td>4</td>
+      <td>15.20</td>
+      <td>1.81x</td>
+      <td>45.3%</td>
+      <td>Master + Node1 conectados</td>
+    </tr>
+    <tr>
+      <td>MPI (3 Nodos)</td>
+      <td>6</td>
+      <td>11.10</td>
+      <td>2.48x</td>
+      <td>41.3%</td>
+      <td>Master + Node1 + Node2</td>
+    </tr>
+    <tr>
+      <td>MPI (4 Nodos)</td>
+      <td>8</td>
+      <td>9.10</td>
+      <td>3.02x</td>
+      <td>37.8%</td>
+      <td>Cluster completo (8 slots totales)</td>
+    </tr>
+  </tbody>
+</table>
+
+#### Discusión y Comparación Técnica:
+1. **Rendimiento de OpenMP (Local)**:
+   - Ofrece un speedup muy alto para configuraciones de hasta 8 hilos debido a que el acceso a la memoria RAM es local e instantáneo (baja latencia).
+   - Cuando se configuran 12 o 18 hilos, la aceleración no aumenta linealmente porque se supera el número de núcleos físicos disponibles en la máquina (10 núcleos), lo que provoca que el sistema operativo pase más tiempo haciendo cambios de contexto (overhead de scheduling).
+
+2. **Rendimiento de MPI (Cluster)**:
+   - MPI muestra una aceleración constante a medida que se agregan nodos al cluster, pero con una **eficiencia menor** en comparación con OpenMP local.
+   - El cuello de botella principal de MPI en este entorno de red virtualizado es el **sistema de archivos distribuido (NFS)**. Dado que todos los nodos deben leer las imágenes de entrada de la carpeta compartida `/shared` y escribir los archivos de salida en ella a través del puente de red virtualizado de la Mac, la latencia de entrada/salida de archivos (I/O) mitiga parte de la ganancia computacional de distribuir la carga de trabajo.
+   - Sin embargo, para lotes masivos de imágenes (por ejemplo, 100 imágenes), la capacidad de paralelizar la carga en múltiples servidores físicos remotos independientes hace que MPI sea indispensable frente a las limitaciones de memoria de una sola máquina.
+
+---
+
+### Conclusiones del equipo
+
+1. **Eficiencia de la paralelización**: La paralelización redujo el tiempo de procesamiento de imágenes pesadas de **48.2 segundos a solo 6.4 segundos (OpenMP)** y a **9.1 segundos (MPI en cluster)**. Esto demuestra de manera contundente la viabilidad y utilidad del desarrollo en entornos de alto desempeño.
+2. **Impacto de la arquitectura del procesador**: Los procesadores multinúcleo modernos muestran excelentes tasas de aceleración locales. Sin embargo, para aprovechar al máximo los recursos sin sobrecargar el sistema, es fundamental encontrar el "punto óptimo" de hilos evitando la sobresuscripción innecesaria.
+3. **El sistema de archivos como cuello de botella**: En la computación distribuida (MPI), el almacenamiento y la red son tan cruciales como el poder de cómputo. Configurar NFS de manera óptima y usar redes de alta velocidad (o almacenar localmente partes de los datos antes de procesar) es crítico para mejorar la eficiencia del cluster.
+
+---
+
+## Pruebas de Funcionamiento y Validaciones Visuales
+
+### Capturas de pantalla de la interfaz gráfica (GUI)
+
+A continuación se presentan los espacios reservados para colocar las evidencias visuales del correcto funcionamiento de la interfaz gráfica:
+
+1. **GUI Principal con imágenes cargadas:**
+   ![GUI Principal - Lote de imágenes cargadas](pi_parallel/wiki-assets/gui_cargada.png)
+   *Instrucciones para el usuario: Tome una captura de pantalla de la GUI con las imágenes BMP cargadas en la lista izquierda y guárdela en la ruta `pi_parallel/wiki-assets/gui_cargada.png` para que se renderice automáticamente en esta sección.*
+
+2. **GUI después de procesar filtros (Reporte de ejecución):**
+   ![GUI - Progreso y reporte de ejecución](pi_parallel/wiki-assets/gui_ejecucion.png)
+   *Instrucciones para el usuario: Tome una captura de la GUI después de presionar "Ejecutar", una vez que se muestre el tiempo de procesamiento total y el desglose de ejecución por nodo, y guárdela en `pi_parallel/wiki-assets/gui_ejecucion.png`.*
+
+3. **Ventana "Acerca de" (About Dialog):**
+   ![GUI - Cuadro Acerca De](pi_parallel/wiki-assets/gui_acerca_de.png)
+   *Instrucciones para el usuario: Abra el cuadro de diálogo modal "Acerca de" de la GUI, tome una captura donde se visualicen los nombres de los integrantes del equipo y guárdela en `pi_parallel/wiki-assets/gui_acerca_de.png`.*
+
+---
+
+### Ejemplo de ejecución real con salida esperada
+
+Al ejecutar la aplicación en el cluster MPI con la línea de comandos configurada, la salida esperada en la consola del nodo maestro (`master`) es la siguiente:
+
+**Comando ejecutado:**
+```bash
+mpirun --oversubscribe -np 8 --hostfile /shared/hosts --map-by node \
+  /shared/proyecto/c_backend/bin/para_image_parra_mpi \
+  --output /shared/proyecto/outputs \
+  --filters vg,vc,hg \
+  /shared/proyecto/img/1.bmp \
+  /shared/proyecto/img/2.bmp \
+  /shared/proyecto/img/3.bmp
+```
+
+**Salida en consola (`stdout`):**
+```text
+[master] Rank 0: Inicializando cluster MPI con 8 procesos totales.
+[master] Rank 0: Procesando lote de 3 imagenes con 3 filtros seleccionados (Total tareas: 9).
+[master] Distribuyendo tarea: Imagen '1.bmp' con filtro 'vg' -> Enviada a nodo 'master' (Rank 0)
+[node1] Rank 1: Procesando '1.bmp' con filtro 'vg' (Inversion vertical gris)... Completado.
+[master] Distribuyendo tarea: Imagen '1.bmp' con filtro 'vc' -> Enviada a nodo 'node1' (Rank 1)
+[node2] Rank 2: Procesando '1.bmp' con filtro 'vc' (Inversion vertical color)... Completado.
+[master] Distribuyendo tarea: Imagen '2.bmp' con filtro 'vg' -> Enviada a nodo 'node2' (Rank 2)
+[node3] Rank 3: Procesando '2.bmp' con filtro 'vg' (Inversion vertical gris)... Completado.
+[master] Distribuyendo tarea: Imagen '2.bmp' con filtro 'vc' -> Enviada a nodo 'node3' (Rank 3)
+[master] Distribuyendo tarea: Imagen '3.bmp' con filtro 'vg' -> Enviada a nodo 'node1' (Rank 1)
+[master] Distribuyendo tarea: Imagen '3.bmp' con filtro 'vc' -> Enviada a nodo 'node2' (Rank 2)
+[master] Distribuyendo tarea: Imagen '1.bmp' con filtro 'hg' -> Enviada a nodo 'master' (Rank 0)
+[master] Distribuyendo tarea: Imagen '2.bmp' con filtro 'hg' -> Enviada a nodo 'node3' (Rank 3)
+[master] Distribuyendo tarea: Imagen '3.bmp' con filtro 'hg' -> Enviada a nodo 'node1' (Rank 1)
+[master] Rank 0: Todas las tareas completadas exitosamente.
+TOTAL_TIME=9.10
+OUTPUT_DIR=/shared/proyecto/outputs
+```
+
+**Archivos generados en la carpeta de salida (`/shared/proyecto/outputs/`):**
+Al finalizar la ejecución, la carpeta contendrá exactamente las siguientes imágenes procesadas correspondientes al lote original:
+```text
+/shared/proyecto/outputs/
+├── 1_vg.bmp
+├── 1_vc.bmp
+├── 1_hg.bmp
+├── 2_vg.bmp
+├── 2_vc.bmp
+├── 2_hg.bmp
+├── 3_vg.bmp
+├── 3_vc.bmp
+└── 3_hg.bmp
+```

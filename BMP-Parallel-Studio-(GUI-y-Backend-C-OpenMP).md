@@ -50,7 +50,7 @@ flowchart LR
 | Botón `Quitar seleccion` | Clic | `MainWindow.remove_selected_images()` | `image_paths` depurado | Menos imágenes en `argv[]` | Menos iteraciones del loop por imagen |
 | Botón `Limpiar lista` | Clic | `MainWindow.clear_images()` | `image_paths=[]` | No hay imágenes para enviar | `validate_request()` bloquea ejecución |
 | `QListWidget image_list` | Selección múltiple | Selección Qt y `remove_selected_images()` | Conjunto de rutas a eliminar | Impacta `argv[]` final | Ajusta el lote real a procesar |
-| Label contador `N/10` | Refresco de lista | `MainWindow.refresh_image_list()` | Estado visual de precondición | - | - (solo UI) |
+| Label contador de imágenes | Refresco de lista | `MainWindow.refresh_image_list()` | Estado visual de precondición | - | - (solo UI) |
 | Checkbox `Todas` | Marcar/desmarcar | `MainWindow.toggle_all_filters()` | Estado masivo de filtros | Construye `--filters` vía `selected_filters()` | Activa/desactiva funciones C de filtros |
 | Checkbox `vg` | Marcar | `selected_filters()` incluye `vg` | `--filters ...vg...` | `parse_filters()` pone `filters.vg=1` | `inv_img()` → salida `_vg.bmp` |
 | Checkbox `vc` | Marcar | `selected_filters()` incluye `vc` | `--filters ...vc...` | `parse_filters()` pone `filters.vc=1` | `inv_img_color()` → salida `_vc.bmp` |
@@ -131,13 +131,11 @@ para_image_parra --output <carpeta> --filters <lista_csv> [--kernel-gray N] [--k
 | Capa | Validación |
 |---|---|
 | GUI | Solo `.bmp` |
-| GUI | Máximo 10 imágenes |
 | GUI | Al menos una imagen |
 | GUI | Al menos un filtro |
 | GUI | Kernel impar y positivo para `dg`/`dc` |
 | GUI | Carpeta de salida no vacía |
 | C | Revalida extensión `.bmp` |
-| C | Revalida límite de imágenes |
 | C | Revalida kernels y parseo entero |
 
 ## 11. Manejo de concurrencia
