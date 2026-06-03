@@ -1608,21 +1608,7 @@ ssh node3 "ls /shared/proyecto/img | head"
 
 ### Fase 6: Pruebas de validación y ejecución
 
-#### 15. Probar MPI básico
-
-Con todos los nodos (8 procesos, 2 slots × 4 máquinas):
-
-```bash
-mpirun --oversubscribe -np 8 --hostfile /shared/hosts --map-by node hostname
-```
-
-Con 3 nodos (6 procesos):
-
-```bash
-mpirun --oversubscribe -np 6 --hostfile /shared/hosts --map-by node hostname
-```
-
-#### 16. Crear y ejecutar Hello World MPI
+#### 15. Crear y ejecutar Hello World MPI
 
 En master:
 
@@ -1656,43 +1642,38 @@ cd /shared
 mpirun --oversubscribe -np 8 --hostfile /shared/hosts --map-by node /shared/hello
 ```
 
-#### 17. Ejecutar el procesamiento de imágenes en el cluster
+#### 16. Ejecución principal a través de la Interfaz Gráfica (GUI)
 
-Con las 10 imágenes, 4 máquinas y 2 slots cada una:
+El método principal y recomendado para procesar imágenes en el cluster es utilizar la interfaz gráfica (GUI) en Python, la cual orquesta internamente las llamadas a `mpirun` de manera visual y reporta los resultados automáticamente.
 
-```bash
-cd /shared
-mpirun --oversubscribe -np 8 --hostfile /shared/hosts --map-by node \
-  /shared/proyecto/c_backend/bin/para_image_parra_mpi \
-  --output /shared/proyecto/outputs \
-  --filters dg \
-  --kernel-gray 27 \
-  /shared/proyecto/img/1.bmp \
-  /shared/proyecto/img/2.bmp \
-  /shared/proyecto/img/3.bmp \
-  /shared/proyecto/img/4.bmp \
-  /shared/proyecto/img/5.bmp \
-  /shared/proyecto/img/6.bmp \
-  /shared/proyecto/img/7.bmp \
-  /shared/proyecto/img/8.bmp \
-  /shared/proyecto/img/9.bmp \
-  /shared/proyecto/img/10.bmp
-```
+**Pasos para la ejecución:**
 
-Con todos los filtros (6 transformaciones):
+1. **Lanzar la GUI en el nodo maestro (`master`):**
+   Asegúrese de estar en la carpeta del proyecto en el nodo maestro y ejecute:
+   ```bash
+   cd /shared/proyecto
+   python3 gui/main.py
+   ```
 
-```bash
-cd /shared
-mpirun --oversubscribe -np 6 --hostfile ./hosts --map-by node \
-  /shared/proyecto/c_backend/bin/para_image_parra_mpi \
-  --output /shared/proyecto/output \
-  --filters vg,vc,hg,hc,dg,dc \
-  --kernel-gray 3 \
-  --kernel-color 3 \
-  /shared/proyecto/img/1.bmp \
-  /shared/proyecto/img/2.bmp \
-  /shared/proyecto/img/3.bmp
-```
+2. **Cargar imágenes en la aplicación:**
+   - Puede arrastrar archivos `.bmp` desde su explorador de archivos directamente a la zona central izquierda (`DropArea`).
+   - O bien, hacer clic en **"Agregar BMP"** y seleccionar las imágenes de entrada ubicadas en `/shared/proyecto/img/`.
+
+3. **Configurar los filtros y parámetros:**
+   - Seleccione las transformaciones deseadas (por ejemplo: espejo horizontal, inversión vertical, desenfoque).
+   - Indique el tamaño de los kernels si usa desenfoque.
+   - Defina la **"Carpeta de salida"** (por defecto `/shared/proyecto/outputs/`).
+
+4. **Configurar la ejecución paralela en Cluster (MPI):**
+   - En la sección inferior derecha "Ejecución MPI", marque la opción **"Habilitar MPI"**.
+   - Defina el número de **"Procesos"** totales a lanzar (por ejemplo, `8` si usa 2 slots en cada una de las 4 máquinas del cluster).
+   - Especifique la ruta del **"Hostfile"** como `/shared/hosts`.
+   - Especifique la ruta de la **"Shared Root"** como `/shared/proyecto`.
+   - Seleccione la opción **"Oversubscribe"** si es necesario o configure las políticas de mapeo (por ejemplo: `--map-by node`).
+
+5. **Procesar:**
+   - Haga clic en el botón principal **"Ejecutar"**.
+   - La GUI se encargará de levantar en segundo plano el comando MPI e irá leyendo su salida. Al finalizar la ejecución, le mostrará el **tiempo total obtenido**, los archivos generados y los registros detallados de qué nodo procesó cada imagen.
 ---
 
 ## Análisis de Rendimiento, Métricas Académicas y Conclusiones
@@ -1915,4 +1896,50 @@ Al finalizar la ejecución, la carpeta contendrá exactamente las siguientes im�
 ├── 3_vg.bmp
 ├── 3_vc.bmp
 └── 3_hg.bmp
+```
+
+---
+
+## Anexo: Ejecución manual por Línea de Comandos (Solo para Pruebas y Depuración)
+
+Si bien la aplicación está diseñada para ser controlada a través de su interfaz gráfica, es posible ejecutar el backend en C directamente desde la consola (del nodo `master`) usando `mpirun` para fines de prueba, validación de bajo nivel o depuración de rendimiento sin levantar la interfaz Qt.
+
+### 1. Ejecución del backend MPI con filtros individuales
+
+Para ejecutar el procesamiento de las 10 imágenes del cluster distribuyéndolas en los 4 nodos (8 slots en total) aplicando un filtro de desenfoque gris (`dg`):
+
+```bash
+cd /shared
+mpirun --oversubscribe -np 8 --hostfile /shared/hosts --map-by node \
+  /shared/proyecto/c_backend/bin/para_image_parra_mpi \
+  --output /shared/proyecto/outputs \
+  --filters dg \
+  --kernel-gray 27 \
+  /shared/proyecto/img/1.bmp \
+  /shared/proyecto/img/2.bmp \
+  /shared/proyecto/img/3.bmp \
+  /shared/proyecto/img/4.bmp \
+  /shared/proyecto/img/5.bmp \
+  /shared/proyecto/img/6.bmp \
+  /shared/proyecto/img/7.bmp \
+  /shared/proyecto/img/8.bmp \
+  /shared/proyecto/img/9.bmp \
+  /shared/proyecto/img/10.bmp
+```
+
+### 2. Ejecución con lote reducido y todos los filtros activos
+
+Para probar la comunicación rápida y aplicar las 6 transformaciones concurrentes (`vg,vc,hg,hc,dg,dc`) en 3 nodos (6 procesos totales):
+
+```bash
+cd /shared
+mpirun --oversubscribe -np 6 --hostfile /shared/hosts --map-by node \
+  /shared/proyecto/c_backend/bin/para_image_parra_mpi \
+  --output /shared/proyecto/outputs \
+  --filters vg,vc,hg,hc,dg,dc \
+  --kernel-gray 3 \
+  --kernel-color 3 \
+  /shared/proyecto/img/1.bmp \
+  /shared/proyecto/img/2.bmp \
+  /shared/proyecto/img/3.bmp
 ```
