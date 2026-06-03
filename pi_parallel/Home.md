@@ -479,7 +479,7 @@ En conjunto, los resultados demuestran que incrementar el número de threads no 
 
 ## BMP Parallel Studio — Procesamiento paralelo de imágenes BMP con OpenMP y MPI
 
-### Introducción y contexto académico
+### Introducción y contexto
 
 En la computación de alto rendimiento (HPC), el procesamiento de imágenes a gran escala representa un reto computacional clásico. Las imágenes digitales de alta resolución (como los archivos BMP de 24 bits utilizados en este proyecto, con tamaños de entre 12 y 23 MB cada uno) requieren la manipulación de millones de píxeles individuales estructurados en canales RGB. Al aplicar filtros espaciales que involucran convoluciones y transformaciones geométricas complejas (como Box Blur con kernels de tamaño $N$, o inversiones horizontales y verticales), la complejidad algorítmica escala linealmente con el área de la imagen ($O(\text{ancho} \times \text{alto})$) y con el tamaño del kernel ($O(k^2)$).
 
@@ -499,7 +499,7 @@ Para resolver este cuello de botella y reducir significativamente los tiempos de
 
 ### Descripción del proyecto
 
-**BMP Parallel Studio** es una aplicación académica para el procesamiento paralelo de imágenes en formato BMP. Combina un backend en C con paralelización a nivel de tareas (OpenMP) y distribución en cluster (MPI), con una interfaz gráfica en Python (PySide6) que permite al usuario cargar, configurar y ejecutar el procesamiento de forma visual.
+**BMP Parallel Studio** es una aplicación para el procesamiento paralelo de imágenes en formato BMP. Combina un backend en C con paralelización a nivel de tareas (OpenMP) y distribución en cluster (MPI), con una interfaz gráfica en Python (PySide6) que permite al usuario cargar, configurar y ejecutar el procesamiento de forma visual.
 
 El sistema soporta el procesamiento de imágenes BMP por ejecución y aplica hasta **6 transformaciones** distintas de forma concurrente.
 
@@ -674,7 +674,7 @@ Este archivo implementa el procesamiento local de imágenes BMP con paralelizaci
 
 ```c
 #define NUM_THREADS 18
-#define MAX_IMAGES  10
+#define MAX_IMAGES  200
 #define MAX_PATH_LEN 1024
 ```
 
@@ -729,7 +729,7 @@ Este archivo implementa el procesamiento distribuido en cluster mediante MPI. Us
 **Constantes:**
 
 ```c
-#define MAX_IMAGES  10
+#define MAX_IMAGES  200
 #define MAX_PATH_LEN 1024
 #define BUF_SIZE    4096
 #define NODE_NAME_LEN 256
@@ -1064,14 +1064,14 @@ Formato: `<nombre_original>_<acrónimo>.bmp`
 
 El proyecto incluye tres guías de configuración para el cluster:
 
-#### Resumen de `commands.md` — Guía general paso a paso
+#### Guía general paso a paso
 
 Cubre la configuración completa de un cluster MPI con 1 nodo maestro + 3 nodos workers sobre Ubuntu:
 
 1. Actualizar Ubuntu
 2. Instalar OpenMPI y SSH
 3. Configurar hostnames (`master`, `node1`, `node2`, `node3`)
-4. Asignar IPs fijas con netplan (`192.168.1.10` a `192.168.1.13`)
+4. Asignar IPs fijas con netplan (`192.168.10.1` a `192.168.10.4`)
 5. Configurar `/etc/hosts` en todas las máquinas
 6. Probar conectividad con `ping`
 7. Configurar SSH sin contraseña (`ssh-keygen` + `ssh-copy-id`)
@@ -1080,15 +1080,13 @@ Cubre la configuración completa de un cluster MPI con 1 nodo maestro + 3 nodos 
 10. Crear y compilar programa MPI de prueba (`hello.c`)
 11. Ejecutar en cluster con `mpirun --hostfile machinefile -np 8 ./hello`
 
-#### Resumen de `master_setup.md` — Setup del nodo maestro
-
-Incluye todo lo de `commands.md` más:
+#### Setup del nodo maestro
 
 - Compilación del backend MPI para procesamiento de imágenes
 - Instrucciones de ejecución del backend en cluster con filtros y kernels
 - Utilidades: verificar CPUs, ver nodos activos, apagar cluster remotamente
 
-#### Resumen de `nodes_setup.md` — Setup de nodos worker
+#### Setup de nodos worker
 
 Cubre lo esencial para cada nodo:
 
@@ -1105,10 +1103,10 @@ Cubre lo esencial para cada nodo:
     <tr><th>Máquina</th><th>Hostname</th><th>IP fija</th><th>Slots</th></tr>
   </thead>
   <tbody>
-    <tr><td>Maestro</td><td><code>master</code></td><td><code>192.168.1.10</code></td><td>2</td></tr>
-    <tr><td>Nodo 1</td><td><code>node1</code></td><td><code>192.168.1.11</code></td><td>2</td></tr>
-    <tr><td>Nodo 2</td><td><code>node2</code></td><td><code>192.168.1.12</code></td><td>2</td></tr>
-    <tr><td>Nodo 3</td><td><code>node3</code></td><td><code>192.168.1.13</code></td><td>2</td></tr>
+    <tr><td>Maestro</td><td><code>master</code></td><td><code>192.168.10.1</code></td><td>2</td></tr>
+    <tr><td>Nodo 1</td><td><code>node1</code></td><td><code>192.168.10.2</code></td><td>2</td></tr>
+    <tr><td>Nodo 2</td><td><code>node2</code></td><td><code>192.168.10.3</code></td><td>2</td></tr>
+    <tr><td>Nodo 3</td><td><code>node3</code></td><td><code>192.168.10.4</code></td><td>2</td></tr>
   </tbody>
 </table>
 
@@ -1135,24 +1133,9 @@ Cubre lo esencial para cada nodo:
 
 ### Imágenes de entrada y salida
 
-La carpeta `img/` contiene 10 imágenes BMP de gran formato (12–23 MB cada una) usadas como datos de prueba:
+La carpeta `img/` contiene 160 imágenes BMP de 2000x2000 pixeles de formato (12–23 MB cada una) usadas como datos de prueba:
 
-<table>
-  <thead>
-    <tr><th>Archivo</th><th>Tamaño aproximado</th></tr>
-  </thead>
-  <tbody>
-    <tr><td><code>1.bmp</code></td><td>~12.4 MB</td></tr>
-    <tr><td><code>2.bmp</code></td><td>~14.6 MB</td></tr>
-    <tr><td><code>3.bmp</code></td><td>~12.0 MB</td></tr>
-    <tr><td><code>4.bmp</code> – <code>8.bmp</code></td><td>~11.4 MB c/u</td></tr>
-    <tr><td><code>9.bmp</code></td><td>~16.5 MB</td></tr>
-    <tr><td><code>10.bmp</code></td><td>~21.8 MB</td></tr>
-  </tbody>
-</table>
-
-La carpeta `outputs/` almacena los resultados con la convención `<nombre>_<filtro>.bmp`. En la ejecución actual se generaron 30 archivos (10 imágenes × 3 filtros: `hg`, `vc`, `vg`).
-
+La carpeta `outputs/` almacena los resultados con la convención `<nombre>_<filtro>.bmp`.
 ---
 
 ## Configuración del cluster MPI con VMs Ubuntu en Macs ARM
@@ -1183,28 +1166,28 @@ Todas las VMs corren sobre **Macs con procesador ARM**, por lo que la arquitectu
     <tr>
       <td><code>master</code></td>
       <td><code>alejandro</code></td>
-      <td><code>192.168.1.10</code></td>
+      <td><code>192.168.10.1</code></td>
       <td>2</td>
       <td>Maestro + servidor NFS</td>
     </tr>
     <tr>
       <td><code>node1</code></td>
       <td><code>miranda</code></td>
-      <td><code>192.168.1.11</code></td>
+      <td><code>192.168.10.2</code></td>
       <td>2</td>
       <td>Worker</td>
     </tr>
     <tr>
       <td><code>node2</code></td>
       <td><code>sofia</code></td>
-      <td><code>192.168.1.12</code></td>
+      <td><code>192.168.10.3</code></td>
       <td>2</td>
       <td>Worker</td>
     </tr>
     <tr>
       <td><code>node3</code></td>
       <td><code>estefania</code></td>
-      <td><code>192.168.1.13</code></td>
+      <td><code>192.168.10.4</code></td>
       <td>2</td>
       <td>Worker</td>
     </tr>
@@ -1305,7 +1288,7 @@ which mpicc
 
 #### 4. Configurar `/etc/hosts`
 
-En **todas** las máquinas (o mínimo en master):
+En **todas** las máquinas:
 
 ```bash
 sudo nano /etc/hosts
@@ -1314,10 +1297,10 @@ sudo nano /etc/hosts
 Agregar las IPs reales de cada nodo:
 
 ```
-192.168.1.10 master
-192.168.1.11 node1
-192.168.1.12 node2
-192.168.1.13 node3
+192.168.10.1 master
+192.168.10.2 node1
+192.168.10.3 node2
+192.168.10.4 node3
 ```
 
 Probar conectividad:
@@ -1410,8 +1393,6 @@ En master:
 
 ```bash
 mkdir -p /home/alejandro/shared
-mkdir -p /home/alejandro/shared/input
-mkdir -p /home/alejandro/shared/output
 mkdir -p /home/alejandro/shared/proyecto/outputs
 ```
 
