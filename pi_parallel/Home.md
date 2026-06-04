@@ -1150,6 +1150,9 @@ Todas las VMs corren sobre **Macs con procesador ARM**, por lo que la arquitectu
 
 ### Fase 1: Estructura y topología del cluster
 
+Durante la etapa final del proyecto se realizó un ajuste en la infraestructura del clúster. Inicialmente se consideraba trabajar con equipos heterogéneos, incluyendo máquinas con diferentes sistemas operativos y arquitecturas de procesador. Sin embargo, para mantener compatibilidad en la compilación y ejecución del backend distribuido, se decidió utilizar únicamente Macs con procesador ARM, con máquinas virtuales Ubuntu configuradas bajo la misma arquitectura `aarch64`. Esta decisión permite que el binario compilado con MPI y OpenMP sea compatible en todos los nodos, evitando errores de ejecución por diferencias entre arquitecturas, como ocurría al mezclar procesadores Intel `x86_64` con Apple Silicon. Además, al usar equipos con características iguales, se establece un entorno más uniforme para comparar tiempos, distribuir la carga de trabajo y validar el comportamiento del sistema distribuido bajo condiciones controladas. Por esta razón, los resultados obtenidos se consideran representativos para un clúster ARM homogéneo, donde todos los nodos ejecutan el mismo programa, acceden a la misma carpeta compartida mediante NFS y participan en el procesamiento paralelo mediante MPI.
+
+
 #### 1. Estructura final del cluster
 
 <table>
