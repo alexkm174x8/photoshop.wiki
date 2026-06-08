@@ -2297,3 +2297,7 @@ Comisión Federal de Electricidad. *Esquema tarifario vigente*. Se usó como ref
 
 Indeed México. *Sueldo de Ingeniero/a en sistemas en México*. Se usó como referencia para estimar la mano de obra anual del sistema. ([Indeed Mexico](https://mx.indeed.com/career/ingeniero-en-sistemas/salaries))
 
+CONAC. Guía de Vida Útil Estimada y Porcentajes de Depreciación. Se usó como referencia para la vida útil de 3 años del equipo de cómputo. https://www.dof.gob.mx/nota_detalle_popup.php?codigo=5264340
+
+SAT. (s. f.). Artículo 34 de la Ley del Impuesto sobre la Renta. Servicio de Administración Tributaria.Se usó como referencia fiscal para justificar la depreciación de 30% anual en computadoras personales, servidores, impresoras, unidades de almacenamiento externo y concentradores de redes de cómputo. [https://wwwmat.sat.gob.mx/articulo/61054/articulo-34](https://wwwmat.sat.gob.mx/articulo/61054/articulo-34?utm_source=chatgpt.com)
+
