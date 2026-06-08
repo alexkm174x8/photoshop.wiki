@@ -1138,6 +1138,16 @@ La carpeta `img/` contiene 160 imágenes BMP de 2000x2000 pixeles de formato (12
 La carpeta `outputs/` almacena los resultados con la convención `<nombre>_<filtro>.bmp`.
 ---
 
+## Etapa 2 — Integración distribuida del sistema
+### Contexto de transición: de versión local a sistema distribuido
+Antes de construir la versión distribuida, el proyecto ya contaba con una versión local funcional. En esa primera etapa se desarrolló y validó el procesamiento de imágenes BMP desde una interfaz gráfica, utilizando un backend en C con OpenMP para aplicar filtros de forma paralela dentro de una sola computadora.
+
+La versión local permitió comprobar que la lectura de imágenes BMP, la selección de filtros, la generación de archivos de salida y la medición de tiempos funcionaran correctamente. También permitió probar el comportamiento de diferentes equipos al ejecutar cargas de procesamiento con OpenMP.
+
+A partir de esa base, la segunda etapa consistió en transformar el sistema local en un sistema distribuido. Para ello, se reutilizó la interfaz gráfica, la lógica de procesamiento de imágenes, los filtros implementados y la estructura de carpetas del proyecto. La principal diferencia fue que el procesamiento dejó de depender de una sola computadora y se integró un clúster con varias máquinas conectadas en red.
+
+En esta etapa, OpenMP se mantuvo como mecanismo de paralelización local dentro de cada equipo, mientras que MPI se incorporó para distribuir la carga de trabajo entre varios nodos. De esta forma, el sistema final combina procesamiento paralelo local y distribución de tareas en red.
+
 ## Configuración del cluster MPI con VMs Ubuntu en Macs ARM
 
 ### Idea general
