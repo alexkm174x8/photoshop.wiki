@@ -2133,7 +2133,7 @@ La práctica incluye esta máquina como referencia para extrapolar el código de
 
 ## **Consumo eléctrico**
 
-Para la estimación de energía se usa una potencia de 300 W por equipo, tomando una postura conservadora respecto a la fuente de alimentación. Lenovo documenta que la ThinkStation P3 Tiny soporta adaptadores de 170 W, 230 W y 300 W, y que configuraciones con CPU i7/i9 de 65 W y GPU pueden requerir 300 W ([Lenovo Download](https://download.lenovo.com/pccbbs/thinkcentre_pdf/ts_p3_tiny_power_configurator_v1.0.pdf)).
+Para la estimación de energía se utilizó una potencia de referencia de 160 W por equipo. Con 4 equipos operando simultáneamente, la potencia total estimada del clúster local es de 640 W, equivalente a 0.640 kW. Esta estimación permite calcular el consumo anual considerando 2,080 horas de operación al año. ([Lenovo Download](https://download.lenovo.com/pccbbs/thinkcentre_pdf/ts_p3_tiny_power_configurator_v1.0.pdf)).
 ```bash
 Potencia por equipo = 160 W = 0.160 kW
 Potencia total = 4 × 0.160 kW = 0.640 kW
@@ -2183,11 +2183,36 @@ Para AWS se toma como referencia el costo de uso de instancias EC2 `c7i.4xlarge`
 | Clúster local | Hardware + electricidad + mano de obra | **$292,113.60 MXN** |
 | AWS | Uso de 4 instancias EC2 c7i.4xlarge | **$104,704.47 MXN** |
 
+Nota: En el sistema físico, el hardware se considera inversión inicial; por eso los costos por periodo muestran el costo acumulado local más electricidad y operación proporcional.
+
+## Proyección de costos en años posteriores
+
+El costo del clúster local es más alto durante el primer año porque incluye la inversión inicial en hardware. Sin embargo, en los años posteriores ya no se considera nuevamente la compra de las estaciones de trabajo, por lo que el costo anual baja significativamente.
+
+Para esta proyección se considera una vida útil estimada de 3 años para equipo de cómputo. Esta referencia es consistente con la guía de vida útil del CONAC, donde el equipo de cómputo y tecnologías de la información se estima en 3 años, y con el criterio fiscal de depreciación del SAT/LISR, donde el equipo de cómputo puede depreciarse a una tasa de 30% anual.
+
+También se agrega un mantenimiento preventivo estimado del 10% anual sobre el costo del hardware, con el objetivo de considerar limpieza, revisión física, reemplazo menor de componentes, cables, adaptadores, almacenamiento o soporte técnico.
+
+| Concepto | Año 1 | Años posteriores |
+|---|---:|---:|
+| Hardware | $128,676.00 MXN | $0.00 MXN |
+| Electricidad | $3,993.60 MXN | $3,993.60 MXN |
+| Mano de obra | $159,444.00 MXN | $159,444.00 MXN |
+| Mantenimiento preventivo | $0.00 MXN | $12,867.60 MXN |
+| Total anual | **$292,113.60 MXN** | **$176,305.20 MXN** |
+
+```bash
+Mantenimiento anual = $128,676.00 × 10% = $12,867.60 MXN
+Costo posterior = $3,993.60 + $159,444.00 + $12,867.60 = $176,305.20 MXN
+```
+
 ## Interpretación
 
 AWS presenta un costo anual directo menor porque se paga como servicio bajo demanda y no requiere compra inicial de hardware ni administración física del clúster. Sin embargo, el clúster local ofrece una ventaja estratégica: el cliente obtiene infraestructura propia, control directo de sus datos y posibilidad de reutilizar los equipos durante varios años.
 
 Por lo tanto, AWS conviene cuando se busca menor costo inicial, escalabilidad inmediata y pago por uso. El clúster local conviene cuando se prioriza independencia tecnológica, procesamiento interno, operación dentro de la red local y reutilización de hardware.
+
+Además, si el sistema se utiliza durante varios años, el costo del clúster local disminuye después del primer año porque la inversión inicial en hardware ya fue realizada. Esto fortalece el argumento de reutilización de infraestructura propia, especialmente en organizaciones que procesan archivos de manera recurrente o que desean mantener sus datos dentro de su red local.
 
 ## **Justificación del sistema local frente a AWS**
 
