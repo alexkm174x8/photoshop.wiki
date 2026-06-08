@@ -1164,20 +1164,26 @@ La idea principal fue que una computadora principal, llamada `master`, pudiera c
 
 También se configuró una carpeta compartida mediante NFS en la ruta:
 
+```bash
 /shared
+```
 
 Esta carpeta existe en todas las máquinas y apunta al mismo contenido. Ahí se encuentran las imágenes de entrada, las imágenes procesadas, el ejecutable compilado y el archivo de nodos del clúster.
 
+```bash
 /shared/proyecto/img                         \# Imágenes de entrada  
 /shared/proyecto/outputs                     \# Imágenes procesadas  
 /shared/proyecto/c\_backend/bin/para\_image\_parra\_mpi   \# Programa compilado  
 /shared/hosts                                \# Lista de nodos del clúster
+```
 
 Esto se relaciona con los conceptos de sistemas distribuidos porque MPI permite comunicación y distribución de tareas entre procesos, mientras que NFS funciona como un sistema de archivos compartido para que todos los nodos trabajen con los mismos archivos.
 
 Todas las VMs corren sobre Macs con procesador ARM, por lo que la arquitectura esperada de los binarios es:
 
+```bash
 aarch64
+```
 
 ---
 
@@ -1202,6 +1208,7 @@ Cada máquina aporta 2 slots MPI. Por lo tanto, el clúster completo permite eje
 
 ## **Estructura compartida del proyecto**
 
+```bash
 /shared/  
 ├── hosts                              \# Hostfile de MPI  
 └── proyecto/  
@@ -1216,7 +1223,7 @@ Cada máquina aporta 2 slots MPI. Por lo tanto, el clúster completo permite eje
         │   └── bmp\_filters\_extended.h  
         └── bin/  
             └── para\_image\_parra\_mpi   \# Binario compilado ARM aarch64
-
+```
 ---
 
 # **Fase 2 — Configuración básica de red y sistema**
@@ -1225,37 +1232,49 @@ Cada máquina aporta 2 slots MPI. Por lo tanto, el clúster completo permite eje
 
 En `master`:
 
+```bash
 sudo hostnamectl set-hostname master
+```
 
 En `node1`:
+```bash
 
 sudo hostnamectl set-hostname node1
+```
 
 En `node2`:
-
+```bash
 sudo hostnamectl set-hostname node2
+```
 
 En `node3`:
 
+```bash
 sudo hostnamectl set-hostname node3
+```
 
 Después de cambiar el nombre de cada máquina, se reinicia:
 
+```bash
 sudo reboot
+```
 
 Se verifica con:
-
+```bash
 hostname  
 hostname \-I  
 uname \-m
+```
 
 Como todas las VMs corren en Macs ARM, el comando:
-
+```bash
 uname \-m
+```
 
 debe mostrar:
-
+```bash
 aarch64
+```
 
 Esto confirma que el binario compilado en ARM podrá ejecutarse correctamente en todos los nodos.
 
@@ -1264,44 +1283,50 @@ Esto confirma que el binario compilado en ARM podrá ejecutarse correctamente en
 ## **Instalar paquetes necesarios**
 
 En todas las máquinas se instalaron las herramientas necesarias para SSH, compilación, MPI y montaje NFS:
-
+```bash
 sudo apt update  
 sudo apt install \-y openssh-server build-essential openmpi-bin openmpi-common libopenmpi-dev nfs-common
+```
 
 En `master`, además, se instaló el servidor NFS:
-
+```bash
 sudo apt install \-y nfs-kernel-server
+```
 
 La razón es que `master` es la máquina que comparte la carpeta principal hacia los demás nodos.
 
 Se verifica MPI con:
-
+```bash
 which mpirun  
 which mpicc
+```
 
 ---
 
 ## **Configurar `/etc/hosts`**
 
 En todas las máquinas se editó el archivo:
-
+```bash
 sudo nano /etc/hosts
+```
 
 Se agregaron las IPs reales de cada nodo:
-
+```bash
 192.168.10.1 master  
 192.168.10.2 node1  
 192.168.10.3 node2  
 192.168.10.4 node3
+```
 
 Esto permite usar nombres como `master`, `node1`, `node2` y `node3` en lugar de escribir IPs en cada comando.
 
 Se probó conectividad con:
-
+```bash
 ping master  
 ping node1  
 ping node2  
 ping node3
+```
 
 Es importante aclarar que `ping` solo valida conectividad de red. Para que MPI funcione, también se necesita SSH sin contraseña entre los nodos.
 
@@ -1312,26 +1337,30 @@ Es importante aclarar que `ping` solo valida conectividad de red. Para que MPI f
 MPI necesita poder entrar automáticamente a los nodos worker desde el nodo maestro. Por esa razón, se configuró SSH sin contraseña desde `master`.
 
 En `master` se generó una llave:
-
+```bash
 ssh-keygen \-t rsa
+```
 
 Se dejó sin passphrase.
 
 Luego se copió la llave a cada nodo:
-
+```bash
 ssh-copy-id miranda@node1  
 ssh-copy-id sofia@node2  
 ssh-copy-id estefania@node3
+```
 
 Se probó acceso remoto con:
-
+```bash
 ssh miranda@node1 hostname  
 ssh sofia@node2 hostname  
 ssh estefania@node3 hostname
+```
 
 Después se simplificó la conexión con el archivo:
-
+```bash
 nano \~/.ssh/config
+```
 
 Contenido:
 
@@ -1352,15 +1381,15 @@ Host master
     User alejandro
 
 Permisos:
-
+```bash
 chmod 600 \~/.ssh/config
-
+```
 Prueba final:
-
+```bash
 ssh node1 hostname  
 ssh node2 hostname  
 ssh node3 hostname
-
+```
 Con esto, `master` puede comunicarse con los workers sin pedir contraseña.
 
 ---
@@ -1370,15 +1399,15 @@ Con esto, `master` puede comunicarse con los workers sin pedir contraseña.
 ## **Crear carpeta compartida en master**
 
 En `master` se creó la carpeta compartida:
-
+```bash
 mkdir \-p /home/alejandro/shared  
 mkdir \-p /home/alejandro/shared/proyecto/img  
 mkdir \-p /home/alejandro/shared/proyecto/outputs
-
+```
 Se asignaron permisos:
-
+```bash
 sudo chmod \-R 777 /home/alejandro/shared
-
+```
 Esto se hizo para evitar problemas de permisos entre usuarios diferentes, ya que cada VM usa un usuario distinto.
 
 ---
@@ -1386,13 +1415,13 @@ Esto se hizo para evitar problemas de permisos entre usuarios diferentes, ya que
 ## **Exportar carpeta con NFS desde master**
 
 En `master` se editó:
-
+```bash
 sudo nano /etc/exports
-
+```
 Se agregó:
-
+```bash
 /home/alejandro/shared \*(rw,sync,no\_subtree\_check,no\_root\_squash)
-
+```
 Esto significa:
 
 | Opción | Significado |
@@ -1405,69 +1434,69 @@ Esto significa:
 | `no_root_squash` | Evita problemas de permisos entre usuarios |
 
 Se aplicaron los cambios:
-
+```bash
 sudo exportfs \-a  
 sudo systemctl restart nfs-kernel-server  
 sudo exportfs \-v
-
+```
 ---
 
 ## **Montar carpeta compartida en cada nodo**
 
 En `node1`:
-
+```bash
 mkdir \-p /home/miranda/shared  
 sudo mount \-t nfs master:/home/alejandro/shared /home/miranda/shared
-
+```
 En `node2`:
-
+```bash
 mkdir \-p /home/sofia/shared  
 sudo mount \-t nfs master:/home/alejandro/shared /home/sofia/shared
-
+```
 En `node3`:
-
+```bash
 mkdir \-p /home/estefania/shared  
 sudo mount \-t nfs master:/home/alejandro/shared /home/estefania/shared
-
+```
 Se verificó con:
-
+```bash
 df \-h | grep shared
-
+```
 ---
 
 ## **Crear ruta común `/shared`**
 
 Como cada usuario tiene una ruta diferente:
-
+```bash
 /home/alejandro/shared  
 /home/miranda/shared  
 /home/sofia/shared  
 /home/estefania/shared
-
+```
 se creó una ruta común llamada:
-
+```bash
 /shared
-
+```
 En `master`:
-
+```bash
 sudo rm \-f /shared  
 sudo ln \-s /home/alejandro/shared /shared
-
+```
 En `node1`:
-
+```bash
 sudo rm \-f /shared  
 sudo ln \-s /home/miranda/shared /shared
-
+```
 En `node2`:
-
+```bash
 sudo rm \-f /shared  
 sudo ln \-s /home/sofia/shared /shared
-
+```
 En `node3`:
-
+```bash
 sudo rm \-f /shared  
 sudo ln \-s /home/estefania/shared /shared
-
+```
 Esto fue necesario porque MPI ejecuta el mismo comando en varias máquinas. Por eso, la ruta del ejecutable, imágenes y salida debe ser exactamente la misma en todos los nodos.
 
 ---
@@ -1477,26 +1506,26 @@ Esto fue necesario porque MPI ejecuta el mismo comando en varias máquinas. Por 
 Para que el montaje NFS se conserve después de reiniciar, se editó `/etc/fstab` en cada nodo.
 
 En `node1`:
-
+```bash
 sudo nano /etc/fstab
-
+```
 Agregar:
-
+```bash
 master:/home/alejandro/shared /home/miranda/shared nfs defaults,\_netdev 0 0
-
+```
 En `node2`:
-
+```bash
 master:/home/alejandro/shared /home/sofia/shared nfs defaults,\_netdev 0 0
-
+```
 En `node3`:
-
+```bash
 master:/home/alejandro/shared /home/estefania/shared nfs defaults,\_netdev 0 0
-
+```
 Se probó con:
-
+```bash
 sudo mount \-a  
 df \-h | grep shared
-
+```
 ---
 
 # **Fase 5 — Configuración de MPI**
