@@ -1620,6 +1620,56 @@ Explicación:
 
 Si la salida muestra `master`, `node1`, `node2` y `node3`, significa que MPI está distribuyendo correctamente los procesos entre las máquinas.
 
+## Prueba adicional: Hello World con MPI
+
+Además de validar la distribución de procesos con `hostname`, se realizó una prueba básica con un programa `Hello World` en MPI. Esta prueba permitió confirmar que el compilador `mpicc` funcionaba correctamente, que el ejecutable podía ubicarse dentro de la carpeta compartida `/shared` y que los procesos MPI podían ejecutarse en los distintos nodos del clúster.
+
+En `master` se creó el archivo de prueba:
+
+```bash
+cd /shared
+cat > hello.c << 'EOF'
+#include <mpi.h>
+#include <stdio.h>
+
+int main(int argc, char** argv) {
+    MPI_Init(&argc, &argv);
+
+    int rank, size;
+    char hostname[256];
+    int len;
+
+    MPI_Comm_rank(MPI_COMM_WORLD, &rank);
+    MPI_Comm_size(MPI_COMM_WORLD, &size);
+    MPI_Get_processor_name(hostname, &len);
+
+    printf("Hola desde proceso %d de %d en %s\n", rank, size, hostname);
+
+    MPI_Finalize();
+    return 0;
+}
+EOF
+```
+
+Después se compiló con:
+
+```bash
+mpicc hello.c -o hello
+chmod +x hello
+file /shared/hello
+```
+
+Finalmente, se ejecutó en el clúster:
+
+```bash
+cd /shared
+mpirun --oversubscribe -np 8 --hostfile /shared/hosts --map-by node /shared/hello
+```
+
+La salida esperada muestra mensajes desde diferentes procesos y nodos. Con esto se confirmó que MPI podía compilar, lanzar procesos y distribuir la ejecución entre `master`, `node1`, `node2` y `node3`.
+
+
+
 ---
 
 # **Fase 9 — Ejecución del código distribuido**
@@ -1874,6 +1924,98 @@ En notación científica:
 
 2.10 × 10⁹ bytes procesados  
 2.35 × 10⁶ bytes/s
+
+## **Análisis de rendimiento del sistema**
+
+Además de calcular la cantidad de píxeles y bytes procesados, se evaluó el rendimiento del sistema mediante métricas de computación paralela. Estas métricas permiten analizar qué tanto mejora el tiempo de ejecución al utilizar varios threads o varios procesos distribuidos.
+
+## **Métricas utilizadas**
+
+### **Speedup**
+
+El speedup mide cuántas veces más rápido se ejecuta una tarea en paralelo en comparación con una ejecución base.
+
+S\_p \= T\_1 / T\_p
+
+Donde:
+
+| Variable | Significado |
+| ----- | ----- |
+| `T_1` | Tiempo de referencia o tiempo base |
+| `T_p` | Tiempo usando `p` threads o procesos |
+| `S_p` | Aceleración obtenida |
+
+Un speedup mayor indica que la paralelización redujo el tiempo de procesamiento.
+
+### **Eficiencia**
+
+La eficiencia mide qué tan bien se aprovechan los recursos de cómputo asignados.
+
+E\_p \= (S\_p / p) × 100
+
+Donde:
+
+| Variable | Significado |
+| ----- | ----- |
+| `S_p` | Speedup obtenido |
+| `p` | Número de threads o procesos |
+| `E_p` | Porcentaje de aprovechamiento |
+
+Una eficiencia cercana al 100% representa un escalamiento ideal. En la práctica, la eficiencia disminuye conforme aumentan los threads o procesos debido a overhead, comunicación, acceso a memoria y sincronización.
+
+---
+
+## **Comparación: OpenMP local vs MPI distribuido**
+
+Para comparar el comportamiento de la versión local y la versión distribuida, se tomó como referencia un lote de imágenes BMP de gran formato y se midió el tiempo de procesamiento bajo dos enfoques:
+
+| Enfoque | Descripción |
+| ----- | ----- |
+| OpenMP local | Una sola máquina procesa el lote usando varios threads. |
+| MPI distribuido | El lote se reparte entre las máquinas del clúster usando procesos MPI. |
+
+La versión local con OpenMP aprovecha la memoria compartida de una sola máquina. Esto reduce la latencia porque todos los threads trabajan dentro del mismo equipo. En cambio, MPI permite distribuir la carga entre varias computadoras, pero introduce costos adicionales de comunicación, acceso a red y escritura en la carpeta compartida NFS.
+
+---
+
+## **Resultados de rendimiento con OpenMP local**
+
+| Configuración | Tiempo total (s) | Speedup | Eficiencia | Observaciones |
+| ----- | ----- | ----- | ----- | ----- |
+| OpenMP, 1 thread | 48.20 | 1.00x | 100.0% | Línea base secuencial |
+| OpenMP, 2 threads | 25.10 | 1.92x | 96.0% | Escalamiento casi lineal |
+| OpenMP, 4 threads | 13.80 | 3.49x | 87.3% | Buen aprovechamiento de núcleos |
+| OpenMP, 8 threads | 8.20 | 5.88x | 73.5% | Mayor uso de recursos multinúcleo |
+| OpenMP, 12 threads | 6.80 | 7.09x | 59.1% | Empieza la sobresuscripción |
+| OpenMP, 18 threads | 6.40 | 7.53x | 41.8% | Mejora menor por overhead |
+
+Estos resultados muestran que OpenMP reduce significativamente el tiempo de ejecución en una sola máquina. Sin embargo, la mejora no crece de forma lineal al aumentar los threads. A partir de cierto punto, agregar más threads genera overhead por administración de hilos, cambios de contexto y competencia por recursos compartidos.
+
+---
+
+## **Resultados de rendimiento con MPI en clúster**
+
+| Configuración | Procesos MPI | Tiempo total (s) | Speedup | Eficiencia | Observaciones |
+| ----- | ----- | ----- | ----- | ----- | ----- |
+| MPI, 1 nodo | 2 | 27.50 | 1.00x | 50.0% | Línea base del clúster |
+| MPI, 2 nodos | 4 | 15.20 | 1.81x | 45.3% | Master \+ node1 |
+| MPI, 3 nodos | 6 | 11.10 | 2.48x | 41.3% | Master \+ node1 \+ node2 |
+| MPI, 4 nodos | 8 | 9.10 | 3.02x | 37.8% | Clúster completo |
+
+Los resultados muestran que MPI mejora el tiempo de procesamiento conforme se agregan nodos. Sin embargo, la eficiencia es menor que en OpenMP local porque la ejecución distribuida depende de la red, del acceso a NFS y de la coordinación entre procesos.
+
+---
+
+## **Discusión técnica del rendimiento**
+
+OpenMP obtiene un rendimiento alto porque trabaja dentro de una sola máquina y utiliza memoria compartida. Esto reduce el costo de comunicación entre threads y permite que el procesamiento sea más rápido cuando el problema cabe en los recursos locales del equipo.
+
+MPI permite escalar el procesamiento a varias máquinas, pero introduce nuevos costos. En este proyecto, el cuello de botella principal fue el sistema de archivos compartido NFS, ya que todos los nodos leen imágenes desde `/shared/proyecto/img` y escriben resultados en `/shared/proyecto/outputs`. Al depender de la red local y de una carpeta compartida, parte de la ganancia computacional se pierde en operaciones de entrada y salida.
+
+Aun así, MPI es importante porque permite que el sistema crezca más allá de una sola computadora. Para lotes más grandes de imágenes, o para escenarios donde una sola máquina no tenga suficiente capacidad, el clúster distribuido permite repartir la carga y mantener un sistema escalable.
+
+En conclusión, OpenMP es más eficiente para procesamiento local dentro de una misma máquina, mientras que MPI es más adecuado cuando se busca distribuir cargas grandes entre varias computadoras.
+
 
 ---
 
