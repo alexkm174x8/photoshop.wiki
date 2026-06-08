@@ -2246,7 +2246,7 @@ https://www.youtube.com/embed/gjKMGF-Qg0Q?rel=0
 En esta sección se agrega la presentación usada para explicar el proyecto.
 
 **Presentación del proyecto:**  
-\[Insertar aquí enlace o archivo de presentación\]
+https://drive.google.com/file/d/15dp8Tp_kwHYYv6-ojmbnR6SRgZAvzjiG/view?usp=sharing 
 
 ---
 
