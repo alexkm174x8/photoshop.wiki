@@ -1363,7 +1363,7 @@ nano \~/.ssh/config
 ```
 
 Contenido:
-
+```bash
 Host node1  
     HostName node1  
     User miranda
@@ -1379,7 +1379,7 @@ Host node3
 Host master  
     HostName master  
     User alejandro
-
+```
 Permisos:
 ```bash
 chmod 600 \~/.ssh/config
@@ -1533,49 +1533,49 @@ df \-h | grep shared
 ## **Crear el hostfile de MPI**
 
 MPI necesita saber qué máquinas puede usar. Para eso se creó el archivo:
-
+```bash
 /shared/hosts
-
+```
 Con este contenido:
-
+```bash
 cat \<\< 'EOF' | sudo tee /shared/hosts  
 master slots=2  
 node1 slots=2  
 node2 slots=2  
 node3 slots=2  
 EOF
-
+```
 Permisos:
-
+```bash
 sudo chmod 666 /shared/hosts
-
+```
 Verificación:
-
+```bash
 cat /shared/hosts
-
+```
 Cada línea indica cuántos procesos MPI puede ejecutar cada máquina. En total:
-
+```bash
 master slots=2  
 node1 slots=2  
 node2 slots=2  
 node3 slots=2
 
 Total \= 8 procesos MPI
-
+```
 ---
 
 # **Fase 6 — Compilación del backend MPI**
 
 El archivo principal para la versión distribuida es:
-
+```bash
 /shared/proyecto/c\_backend/src/bmp\_processor\_mpi.c
-
+```
 Los headers están en:
-
+```bash
 /shared/proyecto/c\_backend/include/
-
+```
 Desde `master` se compiló con:
-
+```bash
 cd /shared/proyecto  
 mkdir \-p c\_backend/bin  
 mpicc c\_backend/src/bmp\_processor\_mpi.c \\  
@@ -1584,19 +1584,19 @@ mpicc c\_backend/src/bmp\_processor\_mpi.c \\
   \-fopenmp \-lm  
 chmod \+x c\_backend/bin/para\_image\_parra\_mpi  
 file /shared/proyecto/c\_backend/bin/para\_image\_parra\_mpi
-
+```
 Debe mostrar una salida compatible con ARM:
-
+```bash
 ELF 64-bit LSB pie executable, ARM aarch64
-
+```
 Solo se compila `bmp_processor_mpi.c` para el modo clúster. No se compila junto con `bmp_processor.c` porque ambos archivos tienen una función `main()`, lo que provoca el error:
-
+```bash
 multiple definition of main
-
+```
 Por eso, para la versión distribuida se usa únicamente:
-
+```bash
 bmp\_processor\_mpi.c
-
+```
 La guía de comandos actual también documenta esta compilación con `mpicc`, `-fopenmp`, `-lm` y el binario final `para_image_parra_mpi` en `/shared/proyecto/c_backend/bin/` .
 
 ---
@@ -1604,38 +1604,38 @@ La guía de comandos actual también documenta esta compilación con `mpicc`, `-
 # **Fase 7 — Verificación de binario, imágenes y salida**
 
 Después de compilar, se verificó que todos los nodos pudieran ver el ejecutable:
-
+```bash
 ssh node1 "file /shared/proyecto/c\_backend/bin/para\_image\_parra\_mpi"  
 ssh node2 "file /shared/proyecto/c\_backend/bin/para\_image\_parra\_mpi"  
 ssh node3 "file /shared/proyecto/c\_backend/bin/para\_image\_parra\_mpi"
-
+```
 Todos deben mostrar que el binario es compatible con ARM `aarch64`.
 
 También se verificó que todos los nodos pudieran ver las imágenes de entrada:
-
+```bash
 ssh node1 "ls /shared/proyecto/img | head"  
 ssh node2 "ls /shared/proyecto/img | head"  
 ssh node3 "ls /shared/proyecto/img | head"
-
+```
 Y la carpeta de salida:
-
+```bash
 ssh node1 "ls \-ld /shared/proyecto/outputs"  
 ssh node2 "ls \-ld /shared/proyecto/outputs"  
 ssh node3 "ls \-ld /shared/proyecto/outputs"
-
+```
 Si la carpeta no existe:
-
+```bash
 mkdir \-p /shared/proyecto/outputs  
 chmod \-R 777 /shared/proyecto/outputs
-
+```
 ---
 
 # **Fase 8 — Prueba básica de MPI**
 
 Antes de procesar imágenes, se probó que MPI pudiera ejecutar procesos en todos los nodos:
-
+```bash
 mpirun \--oversubscribe \-np 8 \--hostfile /shared/hosts \--map-by node hostname
-
+```
 Explicación:
 
 | Parte del comando | Función |
@@ -1706,7 +1706,7 @@ La salida esperada muestra mensajes desde diferentes procesos y nodos. Con esto 
 ## **Ejecución usada para validar el backend MPI**
 
 La ejecución real documentada en la guía se realizó desde `master` usando el binario compilado en `/shared/proyecto/c_backend/bin/para_image_parra_mpi`.
-
+```bash
 cd /shared  
 mpirun \--oversubscribe \-np 8 \--hostfile /shared/hosts \--map-by node \\  
   /shared/proyecto/c\_backend/bin/para\_image\_parra\_mpi \\  
@@ -1723,7 +1723,7 @@ mpirun \--oversubscribe \-np 8 \--hostfile /shared/hosts \--map-by node \\
   /shared/proyecto/img/8.bmp \\  
   /shared/proyecto/img/9.bmp \\  
   /shared/proyecto/img/10.bmp
-
+```
 Explicación:
 
 | Parámetro | Significado |
@@ -1747,7 +1747,7 @@ Este comando corresponde a la ejecución manual documentada en la guía del clú
 ## **Ejecución alineada con el rango de kernel de la práctica**
 
 La práctica solicita que el desenfoque utilice un kernel entre 55 y 155 . Por lo tanto, para la ejecución final del filtro de desenfoque, se conserva la misma estructura de comando y únicamente se ajusta el tamaño de kernel a un valor dentro del rango requerido, por ejemplo `55`:
-
+```bash
 cd /shared  
 mpirun \--oversubscribe \-np 8 \--hostfile /shared/hosts \--map-by node \\  
   /shared/proyecto/c\_backend/bin/para\_image\_parra\_mpi \\  
@@ -1764,13 +1764,13 @@ mpirun \--oversubscribe \-np 8 \--hostfile /shared/hosts \--map-by node \\
   /shared/proyecto/img/8.bmp \\  
   /shared/proyecto/img/9.bmp \\  
   /shared/proyecto/img/10.bmp
-
+```
 ---
 
 ## **Ejecución con los 6 filtros activos**
 
 Para procesar las imágenes con todas las transformaciones implementadas:
-
+```bash
 cd /shared  
 mpirun \--oversubscribe \-np 8 \--hostfile /shared/hosts \--map-by node \\  
   /shared/proyecto/c\_backend/bin/para\_image\_parra\_mpi \\  
@@ -1788,7 +1788,7 @@ mpirun \--oversubscribe \-np 8 \--hostfile /shared/hosts \--map-by node \\
   /shared/proyecto/img/8.bmp \\  
   /shared/proyecto/img/9.bmp \\  
   /shared/proyecto/img/10.bmp
-
+```
 Filtros:
 
 | Código | Transformación |
@@ -1809,10 +1809,10 @@ El método principal de uso del sistema es la interfaz gráfica desarrollada con
 ## **Lanzar la GUI**
 
 Desde `master`:
-
+```bash
 cd /shared/proyecto  
 python3 gui/main.py
-
+```
 ## **Flujo de uso**
 
 1. Cargar imágenes BMP desde la interfaz.  
@@ -1836,7 +1836,7 @@ La interfaz contiene panel de carga de imágenes, selección de filtros, kernels
 Al ejecutar el backend distribuido con MPI desde el nodo `master`, la consola debe mostrar que los procesos se inicializan, que las tareas se reparten entre nodos y que los filtros se aplican sobre las imágenes seleccionadas.
 
 Ejemplo de comando:
-
+```bash
 mpirun \--oversubscribe \-np 8 \--hostfile /shared/hosts \--map-by node \\  
   /shared/proyecto/c\_backend/bin/para\_image\_parra\_mpi \\  
   \--output /shared/proyecto/outputs \\  
@@ -1844,9 +1844,9 @@ mpirun \--oversubscribe \-np 8 \--hostfile /shared/hosts \--map-by node \\
   /shared/proyecto/img/1.bmp \\  
   /shared/proyecto/img/2.bmp \\  
   /shared/proyecto/img/3.bmp
-
+```
 Ejemplo de salida esperada:
-
+```bash
 \[master\] Rank 0: Inicializando cluster MPI con 8 procesos totales.  
 \[master\] Rank 0: Procesando lote de 3 imagenes con 3 filtros seleccionados.  
 \[master\] Distribuyendo tarea: Imagen '1.bmp' con filtro 'vg' \-\> Enviada a nodo 'master'  
@@ -1858,7 +1858,7 @@ Ejemplo de salida esperada:
 \[master\] Rank 0: Todas las tareas completadas exitosamente.  
 TOTAL\_TIME=9.10  
 OUTPUT\_DIR=/shared/proyecto/outputs
-
+```
 Esta salida permite validar tres aspectos importantes:
 
 | Evidencia | Significado |
@@ -1869,7 +1869,7 @@ Esta salida permite validar tres aspectos importantes:
 | `OUTPUT_DIR` | Confirma dónde se guardaron las imágenes generadas. |
 
 Al finalizar, la carpeta `/shared/proyecto/outputs` debe contener los archivos procesados con los sufijos correspondientes:
-
+```bash
 /shared/proyecto/outputs/  
 ├── 1\_vg.bmp  
 ├── 1\_vc.bmp  
@@ -1880,7 +1880,7 @@ Al finalizar, la carpeta `/shared/proyecto/outputs` debe contener los archivos p
 ├── 3\_vg.bmp  
 ├── 3\_vc.bmp  
 └── 3\_hg.bmp
-
+```
 Esto confirma que el sistema conserva el nombre original de la imagen y agrega una terminación para identificar el tipo de procesamiento realizado.
 
 
@@ -1970,43 +1970,43 @@ La presentación documenta una prueba con imágenes de resolución 2000 × 2000 
 # **Métricas en notación científica**
 
 Cada imagen tiene:
-
+```bash
 2000 × 2000 \= 4,000,000 píxeles
-
+```
 En notación científica:
-
+```bash
 4.00 × 10⁶ píxeles por imagen
-
+```
 ## **Píxeles de entrada procesados**
-
+```bash
 160 imágenes × 4.00 × 10⁶ píxeles \= 6.40 × 10⁸ píxeles
-
+```
 ## **Píxeles de salida generados**
-
+```bash
 640 imágenes × 4.00 × 10⁶ píxeles \= 2.56 × 10⁹ píxeles
-
+```
 ## **Tasa de procesamiento en píxeles por segundo**
 
 Con un tiempo de 915.501 s:
-
+```bash
 6.40 × 10⁸ píxeles / 915.501 s \= 6.99 × 10⁵ píxeles/s
-
+```
 Considerando imágenes generadas:
-
+```bash
 2.56 × 10⁹ píxeles / 915.501 s \= 2.80 × 10⁶ píxeles/s
-
+```
 ## **Tasa de procesamiento en bytes por segundo**
 
 La presentación reporta:
-
+```bash
 2.10 GB procesados  
 2.35 MB/s
-
+```
 En notación científica:
-
+```bash
 2.10 × 10⁹ bytes procesados  
 2.35 × 10⁶ bytes/s
-
+```
 ## **Análisis de rendimiento del sistema**
 
 Además de calcular la cantidad de píxeles y bytes procesados, se evaluó el rendimiento del sistema mediante métricas de computación paralela. Estas métricas permiten analizar qué tanto mejora el tiempo de ejecución al utilizar varios threads o varios procesos distribuidos.
@@ -2016,8 +2016,9 @@ Además de calcular la cantidad de píxeles y bytes procesados, se evaluó el re
 ### **Speedup**
 
 El speedup mide cuántas veces más rápido se ejecuta una tarea en paralelo en comparación con una ejecución base.
-
+```bash
 S\_p \= T\_1 / T\_p
+```
 
 Donde:
 
@@ -2032,9 +2033,9 @@ Un speedup mayor indica que la paralelización redujo el tiempo de procesamiento
 ### **Eficiencia**
 
 La eficiencia mide qué tan bien se aprovechan los recursos de cómputo asignados.
-
+```bash
 E\_p \= (S\_p / p) × 100
-
+```
 Donde:
 
 | Variable | Significado |
@@ -2125,28 +2126,28 @@ CFE publica esquemas tarifarios por tipo de servicio, incluyendo PDBT para peque
 ## **Sistema físico de referencia**
 
 Para el costo del sistema físico se toma como referencia la estación Lenovo ThinkStation P3 Tiny mostrada en la práctica, con precio unitario de $32,169 MXN. Para 4 estaciones:
-
+```bash
 4 × $32,169 \= $128,676 MXN
-
+```
 La práctica incluye esta máquina como referencia para extrapolar el código del equipo a una computadora de escritorio a la medida .
 
 ## **Consumo eléctrico**
 
 Para la estimación de energía se usa una potencia de 300 W por equipo, tomando una postura conservadora respecto a la fuente de alimentación. Lenovo documenta que la ThinkStation P3 Tiny soporta adaptadores de 170 W, 230 W y 300 W, y que configuraciones con CPU i7/i9 de 65 W y GPU pueden requerir 300 W ([Lenovo Download](https://download.lenovo.com/pccbbs/thinkcentre_pdf/ts_p3_tiny_power_configurator_v1.0.pdf?utm_source=chatgpt.com)).
-
+```bash
 Potencia por equipo \= 300 W \= 0.300 kW  
 Potencia total \= 4 × 0.300 kW \= 1.200 kW  
 Horas anuales \= 2,080 h  
 Consumo anual \= 1.200 kW × 2,080 h \= 2,496 kWh  
 Costo eléctrico anual \= 2,496 kWh × $3.00 \= $7,488 MXN
-
+```
 ## **Mano de obra**
 
 Se agrega el costo anual de una persona responsable de administración, configuración, monitoreo y mantenimiento del sistema. Como referencia, Indeed reporta un sueldo promedio para Ingeniero/a en sistemas en México de $13,287 MXN mensuales, actualizado al 8 de mayo de 2026 ([Indeed Mexico](https://mx.indeed.com/career/ingeniero-en-sistemas/salaries?utm_source=chatgpt.com)).
-
+```bash
 Salario mensual \= $13,287 MXN  
 Salario anual \= $13,287 × 12 \= $159,444 MXN
-
+```
 ## **Costo anual del clúster local**
 
 | Concepto | Cálculo | Costo anual |
@@ -2176,13 +2177,13 @@ Para AWS se toma como referencia una instancia EC2 `c7i.4xlarge`, porque tiene 1
 | Costo anual en USD | $5,940.48 USD |
 
 Usando un tipo de cambio aproximado de $17.50 MXN/USD:
-
+```bash
 $5,940.48 USD × $17.50 MXN/USD \= $103,958.40 MXN
-
+```
 Se agrega también mano de obra para mantener una comparación operativa completa:
-
+```bash
 AWS anual \= $103,958.40 \+ $159,444 \= $263,402.40 MXN
-
+```
 ## **Comparación final con mano de obra**
 
 | Escenario | Costo anual estimado |
