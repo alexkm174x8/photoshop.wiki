@@ -1801,6 +1801,59 @@ python3 gui/main.py
 8. Revisar tiempo total, logs y archivos generados.
 
 La interfaz contiene panel de carga de imágenes, selección de filtros, kernels, configuración MPI, carpeta de salida, tiempo total, logs y resumen por nodo. En la wiki actual también se documenta que el `backend_wrapper.py` construye el comando, envuelve la ejecución con `mpirun`, ejecuta el proceso con `subprocess.Popen`, captura `stdout` y extrae `TOTAL_TIME` con regex .
+---
+# **Ejemplo de salida esperada en ejecución distribuida**
+
+Al ejecutar el backend distribuido con MPI desde el nodo `master`, la consola debe mostrar que los procesos se inicializan, que las tareas se reparten entre nodos y que los filtros se aplican sobre las imágenes seleccionadas.
+
+Ejemplo de comando:
+
+mpirun \--oversubscribe \-np 8 \--hostfile /shared/hosts \--map-by node \\  
+  /shared/proyecto/c\_backend/bin/para\_image\_parra\_mpi \\  
+  \--output /shared/proyecto/outputs \\  
+  \--filters vg,vc,hg \\  
+  /shared/proyecto/img/1.bmp \\  
+  /shared/proyecto/img/2.bmp \\  
+  /shared/proyecto/img/3.bmp
+
+Ejemplo de salida esperada:
+
+\[master\] Rank 0: Inicializando cluster MPI con 8 procesos totales.  
+\[master\] Rank 0: Procesando lote de 3 imagenes con 3 filtros seleccionados.  
+\[master\] Distribuyendo tarea: Imagen '1.bmp' con filtro 'vg' \-\> Enviada a nodo 'master'  
+\[node1\] Rank 1: Procesando '1.bmp' con filtro 'vg'... Completado.  
+\[master\] Distribuyendo tarea: Imagen '1.bmp' con filtro 'vc' \-\> Enviada a nodo 'node1'  
+\[node2\] Rank 2: Procesando '1.bmp' con filtro 'vc'... Completado.  
+\[master\] Distribuyendo tarea: Imagen '2.bmp' con filtro 'vg' \-\> Enviada a nodo 'node2'  
+\[node3\] Rank 3: Procesando '2.bmp' con filtro 'vg'... Completado.  
+\[master\] Rank 0: Todas las tareas completadas exitosamente.  
+TOTAL\_TIME=9.10  
+OUTPUT\_DIR=/shared/proyecto/outputs
+
+Esta salida permite validar tres aspectos importantes:
+
+| Evidencia | Significado |
+| ----- | ----- |
+| `Rank` | Indica qué proceso MPI ejecuta la tarea. |
+| Nombre del nodo | Permite ver que el trabajo se distribuye entre máquinas. |
+| `TOTAL_TIME` | Permite medir el tiempo total de ejecución. |
+| `OUTPUT_DIR` | Confirma dónde se guardaron las imágenes generadas. |
+
+Al finalizar, la carpeta `/shared/proyecto/outputs` debe contener los archivos procesados con los sufijos correspondientes:
+
+/shared/proyecto/outputs/  
+├── 1\_vg.bmp  
+├── 1\_vc.bmp  
+├── 1\_hg.bmp  
+├── 2\_vg.bmp  
+├── 2\_vc.bmp  
+├── 2\_hg.bmp  
+├── 3\_vg.bmp  
+├── 3\_vc.bmp  
+└── 3\_hg.bmp
+
+Esto confirma que el sistema conserva el nombre original de la imagen y agrega una terminación para identificar el tipo de procesamiento realizado.
+
 
 ---
 
@@ -2170,6 +2223,8 @@ La segunda etapa del proyecto permitió transformar una aplicación local de pro
 La arquitectura final utiliza OpenMP para acelerar el procesamiento dentro de cada nodo y MPI para distribuir imágenes entre los nodos del clúster. NFS permite que todos los equipos lean las mismas imágenes de entrada y escriban resultados en una carpeta común, mientras que SSH permite la ejecución remota automática desde el nodo maestro.
 
 El sistema procesó imágenes BMP de gran formato, generó archivos de salida con sufijos identificables y permitió medir el rendimiento del procesamiento distribuido. Las métricas se expresaron en píxeles por segundo y bytes por segundo en notación científica, como solicita la práctica.
+
+Desde el punto de vista de rendimiento, los resultados muestran que OpenMP ofrece una mejora considerable dentro de una sola máquina, especialmente cuando el procesamiento se mantiene en memoria local. MPI, por su parte, permite distribuir la carga entre varias computadoras, aunque su eficiencia depende de la red y del sistema de archivos compartido. En este proyecto, NFS permitió centralizar entradas y salidas, pero también representó un posible cuello de botella por las operaciones de lectura y escritura entre nodos.
 
 El análisis de costos muestra que AWS puede ser competitivo cuando se considera un escenario anual con mano de obra y sin compra de hardware físico. Sin embargo, un clúster local puede ser útil si ya se cuenta con los equipos, si se requiere control local de datos o si se busca reutilizar la infraestructura por varios años.
 
