@@ -2119,7 +2119,7 @@ La práctica solicita comparar el costo de operación por año del sistema distr
 | Tarifa eléctrica estimada | $3.00 MXN/kWh |
 | Mano de obra | Ingeniero/a en sistemas |
 
-CFE publica esquemas tarifarios por tipo de servicio, incluyendo PDBT para pequeña demanda y GDBT/GDMTO para demandas mayores, por lo que la tarifa real depende del contrato y región del servicio ([CFE](https://www.cfe.mx/negocio/tarifas?utm_source=chatgpt.com)). Para esta estimación se usa una tarifa redondeada de $3.00 MXN/kWh como valor práctico de cálculo.
+CFE publica esquemas tarifarios por tipo de servicio, incluyendo PDBT para pequeña demanda y GDBT/GDMTO para demandas mayores, por lo que la tarifa real depende del contrato y región del servicio ([CFE](https://www.cfe.mx/negocio/tarifas)). Para esta estimación se usa una tarifa redondeada de $3.00 MXN/kWh como valor práctico de cálculo.
 
 ---
 
@@ -2133,17 +2133,19 @@ La práctica incluye esta máquina como referencia para extrapolar el código de
 
 ## **Consumo eléctrico**
 
-Para la estimación de energía se usa una potencia de 300 W por equipo, tomando una postura conservadora respecto a la fuente de alimentación. Lenovo documenta que la ThinkStation P3 Tiny soporta adaptadores de 170 W, 230 W y 300 W, y que configuraciones con CPU i7/i9 de 65 W y GPU pueden requerir 300 W ([Lenovo Download](https://download.lenovo.com/pccbbs/thinkcentre_pdf/ts_p3_tiny_power_configurator_v1.0.pdf?utm_source=chatgpt.com)).
+Para la estimación de energía se usa una potencia de 300 W por equipo, tomando una postura conservadora respecto a la fuente de alimentación. Lenovo documenta que la ThinkStation P3 Tiny soporta adaptadores de 170 W, 230 W y 300 W, y que configuraciones con CPU i7/i9 de 65 W y GPU pueden requerir 300 W ([Lenovo Download](https://download.lenovo.com/pccbbs/thinkcentre_pdf/ts_p3_tiny_power_configurator_v1.0.pdf)).
 ```bash
-Potencia por equipo \= 300 W \= 0.300 kW  
-Potencia total \= 4 × 0.300 kW \= 1.200 kW  
-Horas anuales \= 2,080 h  
-Consumo anual \= 1.200 kW × 2,080 h \= 2,496 kWh  
-Costo eléctrico anual \= 2,496 kWh × $3.00 \= $7,488 MXN
+Potencia por equipo = 160 W = 0.160 kW
+Potencia total = 4 × 0.160 kW = 0.640 kW
+Horas anuales = 2,080 h
+Consumo anual = 0.640 kW × 2,080 h = 1,331.2 kWh
+Costo eléctrico anual = 1,331.2 kWh × $3.00 MXN/kWh = $3,993.60 MXN
 ```
 ## **Mano de obra**
 
-Se agrega el costo anual de una persona responsable de administración, configuración, monitoreo y mantenimiento del sistema. Como referencia, Indeed reporta un sueldo promedio para Ingeniero/a en sistemas en México de $13,287 MXN mensuales, actualizado al 8 de mayo de 2026 ([Indeed Mexico](https://mx.indeed.com/career/ingeniero-en-sistemas/salaries?utm_source=chatgpt.com)).
+Para el sistema local se considera el costo anual de una persona responsable de administrar, configurar, monitorear y mantener el clúster. Como referencia se utiliza un salario mensual estimado de $13,287 MXN para un perfil de ingeniería en sistemas.
+
+ ([Indeed Mexico](https://mx.indeed.com/career/ingeniero-en-sistemas/salaries)).
 ```bash
 Salario mensual \= $13,287 MXN  
 Salario anual \= $13,287 × 12 \= $159,444 MXN
@@ -2151,51 +2153,41 @@ Salario anual \= $13,287 × 12 \= $159,444 MXN
 ## **Costo anual del clúster local**
 
 | Concepto | Cálculo | Costo anual |
-| ----- | ----- | ----- |
-| Hardware Lenovo ThinkStation P3 Tiny | 4 × $32,169 | $128,676 MXN |
-| Electricidad | 2,496 kWh × $3.00 | $7,488 MXN |
-| Mano de obra | $13,287 × 12 | $159,444 MXN |
-| Total local anual | Hardware \+ electricidad \+ mano de obra | **$295,608 MXN** |
+|---|---:|---:|
+| Hardware Lenovo ThinkStation P3 Tiny | 4 × $32,169 | $128,676.00 MXN |
+| Electricidad | 1,331.2 kWh × $3.00 | $3,993.60 MXN |
+| Mano de obra | $13,287 × 12 | $159,444.00 MXN |
+| Total local anual | Hardware + electricidad + mano de obra | **$292,113.60 MXN** |
 
 ---
 
 # **Costo anual estimado en AWS**
 
-Para AWS se toma como referencia una instancia EC2 `c7i.4xlarge`, porque tiene 16 vCPUs y 32 GiB de memoria, una configuración adecuada para cargas de cómputo intensivo. AWS indica que las instancias On-Demand permiten pagar por capacidad de cómputo por hora o por segundo sin compromiso de largo plazo ([Amazon Web Services, Inc.](https://aws.amazon.com/ec2/pricing/on-demand/?utm_source=chatgpt.com)). Como referencia pública de precio, Vantage registra la instancia `c7i.4xlarge` desde $0.714 USD por hora On-Demand ([Vantage](https://instances.vantage.sh/aws/ec2/c7i.4xlarge?utm_source=chatgpt.com)).
+Para AWS se toma como referencia el costo de uso de instancias EC2 `c7i.4xlarge`. En este caso, AWS se considera como un servicio externo de cómputo bajo demanda, por lo que no se agrega un costo adicional de mano de obra equivalente al del clúster local. ([Amazon Web Services, Inc.](https://aws.amazon.com/ec2/pricing/on-demand/)). Como referencia pública de precio, Vantage registra la instancia `c7i.4xlarge` desde $0.714 USD por hora On-Demand ([Vantage](https://instances.vantage.sh/aws/ec2/c7i.4xlarge)).
+
 
 ## **Cálculo AWS**
 
 | Concepto | Valor |
-| ----- | ----- |
+|---|---:|
 | Instancia | EC2 `c7i.4xlarge` |
-| vCPUs | 16 |
-| Memoria | 32 GiB |
-| Precio por instancia | $0.714 USD/h |
 | Instancias | 4 |
-| Costo por hora | $2.856 USD/h |
+| Costo por hora en MXN | $50.54 |
 | Horas anuales | 2,080 h |
-| Costo anual en USD | $5,940.48 USD |
+| Costo anual AWS | **$104,704.47 MXN** |
 
-Usando un tipo de cambio aproximado de $17.50 MXN/USD:
-```bash
-$5,940.48 USD × $17.50 MXN/USD \= $103,958.40 MXN
-```
-Se agrega también mano de obra para mantener una comparación operativa completa:
-```bash
-AWS anual \= $103,958.40 \+ $159,444 \= $263,402.40 MXN
-```
 ## **Comparación final con mano de obra**
 
-| Escenario | Costo anual estimado |
-| ----- | ----- |
-| Clúster local con hardware, electricidad y mano de obra | **$295,608 MXN** |
-| AWS con 4 instancias c7i.4xlarge y mano de obra | **$263,402.40 MXN** |
+| Escenario | Incluye | Costo anual estimado |
+|---|---|---:|
+| Clúster local | Hardware + electricidad + mano de obra | **$292,113.60 MXN** |
+| AWS | Uso de 4 instancias EC2 c7i.4xlarge | **$104,704.47 MXN** |
 
-## **Interpretación**
+## Interpretación
 
-AWS resulta más económico en este escenario anual si se considera la compra inicial de hardware local y la misma mano de obra operativa. Sin embargo, el clúster local puede ser conveniente cuando la organización ya cuenta con equipo físico, necesita mantener datos localmente, quiere evitar dependencia de servicios externos o planea reutilizar el hardware por más de un año.
+AWS presenta un costo anual directo menor porque se paga como servicio bajo demanda y no requiere compra inicial de hardware ni administración física del clúster. Sin embargo, el clúster local ofrece una ventaja estratégica: el cliente obtiene infraestructura propia, control directo de sus datos y posibilidad de reutilizar los equipos durante varios años.
 
-En cambio, AWS ofrece ventaja cuando se requiere pagar por uso, escalar rápidamente o evitar costos iniciales de compra y mantenimiento físico.
+Por lo tanto, AWS conviene cuando se busca menor costo inicial, escalabilidad inmediata y pago por uso. El clúster local conviene cuando se prioriza independencia tecnológica, procesamiento interno, operación dentro de la red local y reutilización de hardware.
 
 ## **Justificación del sistema local frente a AWS**
 
@@ -2270,13 +2262,13 @@ Stallings, W. *Computer Organization and Architecture*. Macmillan.
 
 Rabiner, L. R., & Gold, B. *Theory and Application of Digital Signal Processing*. Prentice-Hall.
 
-Lenovo. *ThinkStation P3 Tiny Power Configurator*. Se usó para justificar las capacidades de adaptador de corriente de 170 W, 230 W y 300 W. ([Lenovo Download](https://download.lenovo.com/pccbbs/thinkcentre_pdf/ts_p3_tiny_power_configurator_v1.0.pdf?utm_source=chatgpt.com))
+Lenovo. *ThinkStation P3 Tiny Power Configurator*. Se usó para justificar las capacidades de adaptador de corriente de 170 W, 230 W y 300 W. ([Lenovo Download](https://download.lenovo.com/pccbbs/thinkcentre_pdf/ts_p3_tiny_power_configurator_v1.0.pdf))
 
-Amazon Web Services. *EC2 On-Demand Instance Pricing*. Se usó para justificar el modelo de cobro por hora o segundo en instancias EC2 On-Demand. ([Amazon Web Services, Inc.](https://aws.amazon.com/ec2/pricing/on-demand/?utm_source=chatgpt.com))
+Amazon Web Services. *EC2 On-Demand Instance Pricing*. Se usó para justificar el modelo de cobro por hora o segundo en instancias EC2 On-Demand. ([Amazon Web Services, Inc.](https://aws.amazon.com/ec2/pricing/on-demand/))
 
-Vantage. *AWS EC2 c7i.4xlarge pricing and specs*. Se usó como referencia pública del costo aproximado por hora de la instancia `c7i.4xlarge`. ([Vantage](https://instances.vantage.sh/aws/ec2/c7i.4xlarge?utm_source=chatgpt.com))
+Vantage. *AWS EC2 c7i.4xlarge pricing and specs*. Se usó como referencia pública del costo aproximado por hora de la instancia `c7i.4xlarge`. ([Vantage](https://instances.vantage.sh/aws/ec2/c7i.4xlarge))
 
-Comisión Federal de Electricidad. *Esquema tarifario vigente*. Se usó como referencia para indicar que la tarifa eléctrica depende del esquema, demanda y región. ([CFE](https://www.cfe.mx/negocio/tarifas?utm_source=chatgpt.com))
+Comisión Federal de Electricidad. *Esquema tarifario vigente*. Se usó como referencia para indicar que la tarifa eléctrica depende del esquema, demanda y región. ([CFE](https://www.cfe.mx/negocio/tarifas))
 
-Indeed México. *Sueldo de Ingeniero/a en sistemas en México*. Se usó como referencia para estimar la mano de obra anual del sistema. ([Indeed Mexico](https://mx.indeed.com/career/ingeniero-en-sistemas/salaries?utm_source=chatgpt.com))
+Indeed México. *Sueldo de Ingeniero/a en sistemas en México*. Se usó como referencia para estimar la mano de obra anual del sistema. ([Indeed Mexico](https://mx.indeed.com/career/ingeniero-en-sistemas/salaries))
 
