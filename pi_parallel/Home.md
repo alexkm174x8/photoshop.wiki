@@ -2237,7 +2237,7 @@ Por estas razones, aunque AWS es más económico en una comparación anual direc
 En esta sección se agrega el video demostrativo del sistema funcionando.
 
 **Video demostrativo del sistema distribuido:**  
-\[Insertar aquí enlace o embed del video\]
+https://www.youtube.com/embed/gjKMGF-Qg0Q?rel=0
 
 ---
 
