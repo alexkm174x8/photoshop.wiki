@@ -1138,821 +1138,918 @@ La carpeta `img/` contiene 160 imágenes BMP de 2000x2000 pixeles de formato (12
 La carpeta `outputs/` almacena los resultados con la convención `<nombre>_<filtro>.bmp`.
 ---
 
-## Etapa 2 — Integración distribuida del sistema
-### Contexto de transición: de versión local a sistema distribuido
+
+
+# **Etapa 2 — Integración distribuida del sistema**
+
+## **Contexto de transición: de versión local a sistema distribuido**
+
 Antes de construir la versión distribuida, el proyecto ya contaba con una versión local funcional. En esa primera etapa se desarrolló y validó el procesamiento de imágenes BMP desde una interfaz gráfica, utilizando un backend en C con OpenMP para aplicar filtros de forma paralela dentro de una sola computadora.
 
-La versión local permitió comprobar que la lectura de imágenes BMP, la selección de filtros, la generación de archivos de salida y la medición de tiempos funcionaran correctamente. También permitió probar el comportamiento de diferentes equipos al ejecutar cargas de procesamiento con OpenMP.
+La versión local permitió comprobar que la lectura de imágenes BMP, la selección de filtros, la generación de archivos de salida y la medición de tiempos funcionaran correctamente. También permitió probar el comportamiento del procesamiento en cada equipo antes de integrarlo en red.
 
 A partir de esa base, la segunda etapa consistió en transformar el sistema local en un sistema distribuido. Para ello, se reutilizó la interfaz gráfica, la lógica de procesamiento de imágenes, los filtros implementados y la estructura de carpetas del proyecto. La principal diferencia fue que el procesamiento dejó de depender de una sola computadora y se integró un clúster con varias máquinas conectadas en red.
 
 En esta etapa, OpenMP se mantuvo como mecanismo de paralelización local dentro de cada equipo, mientras que MPI se incorporó para distribuir la carga de trabajo entre varios nodos. De esta forma, el sistema final combina procesamiento paralelo local y distribución de tareas en red.
 
-## Configuración del cluster MPI con VMs Ubuntu en Macs ARM
-
-### Idea general
-
-La arquitectura del proyecto consistió en conectar varias máquinas virtuales Ubuntu por red, compartir una carpeta mediante NFS para que todos los nodos vean el mismo proyecto e imágenes, y usar MPI para repartir el procesamiento de imágenes entre nodos. Esto se relaciona con los conceptos vistos en clase sobre MPI como comunicación orientada a mensajes y NFS como sistema de archivos distribuido en UNIX/Linux.
-
-Todas las VMs corren sobre **Macs con procesador ARM**, por lo que la arquitectura de los binarios es `aarch64`.
-
 ---
 
-### Fase 1: Estructura y topología del cluster
+# **Configuración del clúster MPI con VMs Ubuntu en Macs ARM**
 
-Durante la etapa final del proyecto se realizó un ajuste en la infraestructura del clúster. Inicialmente se consideraba trabajar con equipos heterogéneos, incluyendo máquinas con diferentes sistemas operativos y arquitecturas de procesador. Sin embargo, para mantener compatibilidad en la compilación y ejecución del backend distribuido, se decidió utilizar únicamente Macs con procesador ARM, con máquinas virtuales Ubuntu configuradas bajo la misma arquitectura `aarch64`. Esta decisión permite que el binario compilado con MPI y OpenMP sea compatible en todos los nodos, evitando errores de ejecución por diferencias entre arquitecturas, como ocurría al mezclar procesadores Intel `x86_64` con Apple Silicon. Además, al usar equipos con características iguales, se establece un entorno más uniforme para comparar tiempos, distribuir la carga de trabajo y validar el comportamiento del sistema distribuido bajo condiciones controladas. Por esta razón, los resultados obtenidos se consideran representativos para un clúster ARM homogéneo, donde todos los nodos ejecutan el mismo programa, acceden a la misma carpeta compartida mediante NFS y participan en el procesamiento paralelo mediante MPI.
+## **Idea general**
 
+La arquitectura del proyecto consistió en conectar cuatro máquinas virtuales Ubuntu ejecutándose sobre Macs con procesador ARM. Estas máquinas se conectaron en red local para formar una pequeña granja de procesamiento.
 
-#### 1. Estructura final del cluster
+La idea principal fue que una computadora principal, llamada `master`, pudiera coordinar el trabajo y mandar tareas a otras computadoras, llamadas `node1`, `node2` y `node3`. En lugar de que una sola computadora procese todas las imágenes, MPI reparte la carga entre los nodos disponibles.
 
-<table>
-  <thead>
-    <tr>
-      <th>Hostname</th>
-      <th>Usuario</th>
-      <th>IP fija</th>
-      <th>Slots MPI</th>
-      <th>Rol</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td><code>master</code></td>
-      <td><code>alejandro</code></td>
-      <td><code>192.168.10.1</code></td>
-      <td>2</td>
-      <td>Maestro + servidor NFS</td>
-    </tr>
-    <tr>
-      <td><code>node1</code></td>
-      <td><code>miranda</code></td>
-      <td><code>192.168.10.2</code></td>
-      <td>2</td>
-      <td>Worker</td>
-    </tr>
-    <tr>
-      <td><code>node2</code></td>
-      <td><code>sofia</code></td>
-      <td><code>192.168.10.3</code></td>
-      <td>2</td>
-      <td>Worker</td>
-    </tr>
-    <tr>
-      <td><code>node3</code></td>
-      <td><code>estefania</code></td>
-      <td><code>192.168.10.4</code></td>
-      <td>2</td>
-      <td>Worker</td>
-    </tr>
-  </tbody>
-</table>
+También se configuró una carpeta compartida mediante NFS en la ruta:
 
-**Carpeta compartida y su estructura:**
+/shared
 
-```
-/shared/
-├── hosts                              # Hostfile de MPI
-└── proyecto/
-    ├── img/
-    │   ├── 1.bmp ... 10.bmp           # Imágenes de entrada
-    ├── outputs/                       # Carpeta de salida por defecto
-    └── c_backend/
-        ├── src/
-        │   ├── bmp_processor_mpi.c    # Backend MPI
-        │   └── bmp_processor.c        # Backend OpenMP (local)
-        ├── include/
-        │   ├── bmp_filters_core.h
-        │   └── bmp_filters_extended.h
-        └── bin/
-            └── para_image_parra_mpi   # Binario compilado ARM aarch64
-```
+Esta carpeta existe en todas las máquinas y apunta al mismo contenido. Ahí se encuentran las imágenes de entrada, las imágenes procesadas, el ejecutable compilado y el archivo de nodos del clúster.
 
----
+/shared/proyecto/img                         \# Imágenes de entrada  
+/shared/proyecto/outputs                     \# Imágenes procesadas  
+/shared/proyecto/c\_backend/bin/para\_image\_parra\_mpi   \# Programa compilado  
+/shared/hosts                                \# Lista de nodos del clúster
 
-### Fase 2: Configuración básica de red y sistema
+Esto se relaciona con los conceptos de sistemas distribuidos porque MPI permite comunicación y distribución de tareas entre procesos, mientras que NFS funciona como un sistema de archivos compartido para que todos los nodos trabajen con los mismos archivos.
 
-#### 2. Configurar hostname
+Todas las VMs corren sobre Macs con procesador ARM, por lo que la arquitectura esperada de los binarios es:
 
-En master:
-
-```bash
-sudo hostnamectl set-hostname master
-```
-
-En node1:
-
-```bash
-sudo hostnamectl set-hostname node1
-```
-
-En node2:
-
-```bash
-sudo hostnamectl set-hostname node2
-```
-
-En node3:
-
-```bash
-sudo hostnamectl set-hostname node3
-```
-
-Reiniciar después de cada cambio:
-
-```bash
-sudo reboot
-```
-
-Verificar:
-
-```bash
-hostname
-hostname -I
-uname -m
-```
-
-Como todas las VMs corren en Macs ARM, `uname -m` debe mostrar:
-
-```
 aarch64
-```
-
-#### 3. Instalar paquetes necesarios
-
-En **todas** las máquinas:
-
-```bash
-sudo apt update
-sudo apt install -y openssh-server build-essential openmpi-bin openmpi-common libopenmpi-dev nfs-common
-```
-
-En **master**, además:
-
-```bash
-sudo apt install -y nfs-kernel-server
-```
-
-Verificar MPI:
-
-```bash
-which mpirun
-which mpicc
-```
-
-#### 4. Configurar `/etc/hosts`
-
-En **todas** las máquinas:
-
-```bash
-sudo nano /etc/hosts
-```
-
-Agregar las IPs reales de cada nodo:
-
-```
-192.168.10.1 master
-192.168.10.2 node1
-192.168.10.3 node2
-192.168.10.4 node3
-```
-
-Probar conectividad:
-
-```bash
-ping master
-ping node1
-ping node2
-ping node3
-```
-
-> **Importante:** `ping` no es suficiente para MPI. MPI necesita que también funcione SSH sin contraseña entre los nodos.
 
 ---
 
-### Fase 3: Acceso sin contraseña (SSH)
+# **Fase 1 — Estructura y topología del clúster**
 
-#### 5. Configurar SSH sin contraseña
+Durante la etapa final se ajustó la infraestructura para utilizar únicamente Macs con procesador ARM. Inicialmente se había considerado trabajar con equipos heterogéneos, incluyendo una máquina Windows con arquitectura diferente; sin embargo, para evitar errores de compatibilidad entre binarios `x86_64` y `aarch64`, la versión final se ejecutó únicamente sobre VMs Ubuntu en Macs ARM.
 
-Desde `alejandro@master`:
+Esta decisión permitió que el binario compilado con MPI y OpenMP fuera compatible en todos los nodos. Además, al usar máquinas con la misma arquitectura, se redujeron errores de ejecución y se logró un entorno más controlado para validar el comportamiento del sistema distribuido.
 
-```bash
-ssh-keygen -t rsa
-```
+## **Estructura final del clúster**
 
-Darle Enter a todo (sin passphrase).
+| Hostname | Usuario | IP fija | Slots MPI | Rol |
+| ----- | ----- | ----- | ----- | ----- |
+| `master` | `alejandro` | `192.168.10.1` | 2 | Maestro \+ servidor NFS |
+| `node1` | `miranda` | `192.168.10.2` | 2 | Worker |
+| `node2` | `sofia` | `192.168.10.3` | 2 | Worker |
+| `node3` | `estefania` | `192.168.10.4` | 2 | Worker |
 
-Copiar llave a cada nodo:
+Cada máquina aporta 2 slots MPI. Por lo tanto, el clúster completo permite ejecutar:
 
-```bash
-ssh-copy-id miranda@node1
-ssh-copy-id sofia@node2
+4 máquinas × 2 slots \= 8 procesos MPI
+
+## **Estructura compartida del proyecto**
+
+/shared/  
+├── hosts                              \# Hostfile de MPI  
+└── proyecto/  
+    ├── img/                           \# Imágenes BMP de entrada  
+    ├── outputs/                       \# Carpeta de salida  
+    └── c\_backend/  
+        ├── src/  
+        │   ├── bmp\_processor\_mpi.c    \# Backend MPI  
+        │   └── bmp\_processor.c        \# Backend OpenMP local  
+        ├── include/  
+        │   ├── bmp\_filters\_core.h  
+        │   └── bmp\_filters\_extended.h  
+        └── bin/  
+            └── para\_image\_parra\_mpi   \# Binario compilado ARM aarch64
+
+---
+
+# **Fase 2 — Configuración básica de red y sistema**
+
+## **Configurar hostname**
+
+En `master`:
+
+sudo hostnamectl set-hostname master
+
+En `node1`:
+
+sudo hostnamectl set-hostname node1
+
+En `node2`:
+
+sudo hostnamectl set-hostname node2
+
+En `node3`:
+
+sudo hostnamectl set-hostname node3
+
+Después de cambiar el nombre de cada máquina, se reinicia:
+
+sudo reboot
+
+Se verifica con:
+
+hostname  
+hostname \-I  
+uname \-m
+
+Como todas las VMs corren en Macs ARM, el comando:
+
+uname \-m
+
+debe mostrar:
+
+aarch64
+
+Esto confirma que el binario compilado en ARM podrá ejecutarse correctamente en todos los nodos.
+
+---
+
+## **Instalar paquetes necesarios**
+
+En todas las máquinas se instalaron las herramientas necesarias para SSH, compilación, MPI y montaje NFS:
+
+sudo apt update  
+sudo apt install \-y openssh-server build-essential openmpi-bin openmpi-common libopenmpi-dev nfs-common
+
+En `master`, además, se instaló el servidor NFS:
+
+sudo apt install \-y nfs-kernel-server
+
+La razón es que `master` es la máquina que comparte la carpeta principal hacia los demás nodos.
+
+Se verifica MPI con:
+
+which mpirun  
+which mpicc
+
+---
+
+## **Configurar `/etc/hosts`**
+
+En todas las máquinas se editó el archivo:
+
+sudo nano /etc/hosts
+
+Se agregaron las IPs reales de cada nodo:
+
+192.168.10.1 master  
+192.168.10.2 node1  
+192.168.10.3 node2  
+192.168.10.4 node3
+
+Esto permite usar nombres como `master`, `node1`, `node2` y `node3` en lugar de escribir IPs en cada comando.
+
+Se probó conectividad con:
+
+ping master  
+ping node1  
+ping node2  
+ping node3
+
+Es importante aclarar que `ping` solo valida conectividad de red. Para que MPI funcione, también se necesita SSH sin contraseña entre los nodos.
+
+---
+
+# **Fase 3 — Acceso sin contraseña con SSH**
+
+MPI necesita poder entrar automáticamente a los nodos worker desde el nodo maestro. Por esa razón, se configuró SSH sin contraseña desde `master`.
+
+En `master` se generó una llave:
+
+ssh-keygen \-t rsa
+
+Se dejó sin passphrase.
+
+Luego se copió la llave a cada nodo:
+
+ssh-copy-id miranda@node1  
+ssh-copy-id sofia@node2  
 ssh-copy-id estefania@node3
-```
 
-Probar:
+Se probó acceso remoto con:
 
-```bash
-ssh miranda@node1 hostname
-ssh sofia@node2 hostname
+ssh miranda@node1 hostname  
+ssh sofia@node2 hostname  
 ssh estefania@node3 hostname
-```
 
-#### 6. Configurar `~/.ssh/config` para simplificar conexiones
+Después se simplificó la conexión con el archivo:
 
-En master:
-
-```bash
-nano ~/.ssh/config
-```
+nano \~/.ssh/config
 
 Contenido:
 
-```
-Host node1
-    HostName node1
+Host node1  
+    HostName node1  
     User miranda
-Host node2
-    HostName node2
+
+Host node2  
+    HostName node2  
     User sofia
-Host node3
-    HostName node3
+
+Host node3  
+    HostName node3  
     User estefania
-Host master
-    HostName master
+
+Host master  
+    HostName master  
     User alejandro
-```
 
 Permisos:
 
-```bash
-chmod 600 ~/.ssh/config
-```
+chmod 600 \~/.ssh/config
 
-Probar (ahora sin especificar usuario):
+Prueba final:
 
-```bash
-ssh node1 hostname
-ssh node2 hostname
+ssh node1 hostname  
+ssh node2 hostname  
 ssh node3 hostname
-```
+
+Con esto, `master` puede comunicarse con los workers sin pedir contraseña.
 
 ---
 
-### Fase 4: Almacenamiento compartido (NFS)
+# **Fase 4 — Almacenamiento compartido con NFS**
 
-#### 7. Crear carpeta compartida en master
+## **Crear carpeta compartida en master**
 
-En master:
+En `master` se creó la carpeta compartida:
 
-```bash
-mkdir -p /home/alejandro/shared
-mkdir -p /home/alejandro/shared/proyecto/outputs
-```
+mkdir \-p /home/alejandro/shared  
+mkdir \-p /home/alejandro/shared/proyecto/img  
+mkdir \-p /home/alejandro/shared/proyecto/outputs
 
-Permisos:
+Se asignaron permisos:
 
-```bash
-sudo chown -R alejandro:alejandro /home/alejandro/shared
-sudo chmod -R 777 /home/alejandro/shared
-```
+sudo chmod \-R 777 /home/alejandro/shared
 
-#### 8. Exportar carpeta con NFS desde master
+Esto se hizo para evitar problemas de permisos entre usuarios diferentes, ya que cada VM usa un usuario distinto.
 
-En master:
+---
 
-```bash
+## **Exportar carpeta con NFS desde master**
+
+En `master` se editó:
+
 sudo nano /etc/exports
-```
 
-Agregar:
+Se agregó:
 
-```
-/home/alejandro/shared *(rw,sync,no_subtree_check,no_root_squash)
-```
+/home/alejandro/shared \*(rw,sync,no\_subtree\_check,no\_root\_squash)
 
-Aplicar cambios:
+Esto significa:
 
-```bash
-sudo exportfs -a
-sudo systemctl restart nfs-kernel-server
-sudo exportfs -v
-```
+| Opción | Significado |
+| ----- | ----- |
+| `/home/alejandro/shared` | Carpeta que se comparte |
+| `*` | Permite acceso a los nodos de la red |
+| `rw` | Lectura y escritura |
+| `sync` | Escritura sincronizada |
+| `no_subtree_check` | Evita verificaciones innecesarias |
+| `no_root_squash` | Evita problemas de permisos entre usuarios |
 
-#### 9. Montar carpeta compartida en cada nodo
+Se aplicaron los cambios:
 
-En node1:
-
-```bash
-mkdir -p /home/miranda/shared
-sudo mount -t nfs master:/home/alejandro/shared /home/miranda/shared
-```
-
-En node2:
-
-```bash
-mkdir -p /home/sofia/shared
-sudo mount -t nfs master:/home/alejandro/shared /home/sofia/shared
-```
-
-En node3:
-
-```bash
-mkdir -p /home/estefania/shared
-sudo mount -t nfs master:/home/alejandro/shared /home/estefania/shared
-```
-
-#### 10. Crear ruta común `/shared`
-
-Como cada usuario tiene una ruta home diferente, se creó un symlink uniforme en todas las máquinas para que MPI pueda usar rutas absolutas idénticas.
-
-En master:
-
-```bash
-sudo rm -f /shared
-sudo ln -s /home/alejandro/shared /shared
-```
-
-En node1:
-
-```bash
-sudo rm -f /shared
-sudo ln -s /home/miranda/shared /shared
-```
-
-En node2:
-
-```bash
-sudo rm -f /shared
-sudo ln -s /home/sofia/shared /shared
-```
-
-En node3:
-
-```bash
-sudo rm -f /shared
-sudo ln -s /home/estefania/shared /shared
-```
-
-Verificar:
-
-```bash
-ls /shared
-df -h | grep shared
-```
-
-#### 11. Guardar montaje automático con `/etc/fstab`
-
-Para que el montaje NFS sobreviva reinicios, agregar en `/etc/fstab` de cada nodo:
-
-En node1:
-
-```bash
-sudo nano /etc/fstab
-```
-
-Agregar:
-
-```
-master:/home/alejandro/shared /home/miranda/shared nfs defaults,_netdev 0 0
-```
-
-En node2:
-
-```
-master:/home/alejandro/shared /home/sofia/shared nfs defaults,_netdev 0 0
-```
-
-En node3:
-
-```
-master:/home/alejandro/shared /home/estefania/shared nfs defaults,_netdev 0 0
-```
-
-Probar en cada nodo:
-
-```bash
-sudo mount -a
-df -h | grep shared
-```
+sudo exportfs \-a  
+sudo systemctl restart nfs-kernel-server  
+sudo exportfs \-v
 
 ---
 
-### Fase 5: Configuración de MPI
+## **Montar carpeta compartida en cada nodo**
 
-#### 12. Hostfile de MPI
+En `node1`:
 
-Archivo: `/shared/hosts`
+mkdir \-p /home/miranda/shared  
+sudo mount \-t nfs master:/home/alejandro/shared /home/miranda/shared
 
-Crear o reemplazar:
+En `node2`:
 
-```bash
-cat << 'EOF' | sudo tee /shared/hosts
-master slots=2
-node1 slots=2
-node2 slots=2
-node3 slots=2
+mkdir \-p /home/sofia/shared  
+sudo mount \-t nfs master:/home/alejandro/shared /home/sofia/shared
+
+En `node3`:
+
+mkdir \-p /home/estefania/shared  
+sudo mount \-t nfs master:/home/alejandro/shared /home/estefania/shared
+
+Se verificó con:
+
+df \-h | grep shared
+
+---
+
+## **Crear ruta común `/shared`**
+
+Como cada usuario tiene una ruta diferente:
+
+/home/alejandro/shared  
+/home/miranda/shared  
+/home/sofia/shared  
+/home/estefania/shared
+
+se creó una ruta común llamada:
+
+/shared
+
+En `master`:
+
+sudo rm \-f /shared  
+sudo ln \-s /home/alejandro/shared /shared
+
+En `node1`:
+
+sudo rm \-f /shared  
+sudo ln \-s /home/miranda/shared /shared
+
+En `node2`:
+
+sudo rm \-f /shared  
+sudo ln \-s /home/sofia/shared /shared
+
+En `node3`:
+
+sudo rm \-f /shared  
+sudo ln \-s /home/estefania/shared /shared
+
+Esto fue necesario porque MPI ejecuta el mismo comando en varias máquinas. Por eso, la ruta del ejecutable, imágenes y salida debe ser exactamente la misma en todos los nodos.
+
+---
+
+## **Guardar montaje automático con `/etc/fstab`**
+
+Para que el montaje NFS se conserve después de reiniciar, se editó `/etc/fstab` en cada nodo.
+
+En `node1`:
+
+sudo nano /etc/fstab
+
+Agregar:
+
+master:/home/alejandro/shared /home/miranda/shared nfs defaults,\_netdev 0 0
+
+En `node2`:
+
+master:/home/alejandro/shared /home/sofia/shared nfs defaults,\_netdev 0 0
+
+En `node3`:
+
+master:/home/alejandro/shared /home/estefania/shared nfs defaults,\_netdev 0 0
+
+Se probó con:
+
+sudo mount \-a  
+df \-h | grep shared
+
+---
+
+# **Fase 5 — Configuración de MPI**
+
+## **Crear el hostfile de MPI**
+
+MPI necesita saber qué máquinas puede usar. Para eso se creó el archivo:
+
+/shared/hosts
+
+Con este contenido:
+
+cat \<\< 'EOF' | sudo tee /shared/hosts  
+master slots=2  
+node1 slots=2  
+node2 slots=2  
+node3 slots=2  
 EOF
 
+Permisos:
+
 sudo chmod 666 /shared/hosts
-```
 
-Verificar:
+Verificación:
 
-```bash
 cat /shared/hosts
-```
 
-#### 13. Compilar el programa MPI
+Cada línea indica cuántos procesos MPI puede ejecutar cada máquina. En total:
 
-El archivo principal es:
+master slots=2  
+node1 slots=2  
+node2 slots=2  
+node3 slots=2
 
-```
-/shared/proyecto/c_backend/src/bmp_processor_mpi.c
-```
+Total \= 8 procesos MPI
+
+---
+
+# **Fase 6 — Compilación del backend MPI**
+
+El archivo principal para la versión distribuida es:
+
+/shared/proyecto/c\_backend/src/bmp\_processor\_mpi.c
 
 Los headers están en:
 
-```
-/shared/proyecto/c_backend/include/
-```
+/shared/proyecto/c\_backend/include/
 
-Compilar desde master:
+Desde `master` se compiló con:
 
-```bash
-cd /shared/proyecto
-mkdir -p c_backend/bin
-mpicc c_backend/src/bmp_processor_mpi.c \
-  -Ic_backend/include \
-  -o c_backend/bin/para_image_parra_mpi \
-  -fopenmp -lm
-chmod +x c_backend/bin/para_image_parra_mpi
-file /shared/proyecto/c_backend/bin/para_image_parra_mpi
-```
+cd /shared/proyecto  
+mkdir \-p c\_backend/bin  
+mpicc c\_backend/src/bmp\_processor\_mpi.c \\  
+  \-Ic\_backend/include \\  
+  \-o c\_backend/bin/para\_image\_parra\_mpi \\  
+  \-fopenmp \-lm  
+chmod \+x c\_backend/bin/para\_image\_parra\_mpi  
+file /shared/proyecto/c\_backend/bin/para\_image\_parra\_mpi
 
-Debe mostrar:
+Debe mostrar una salida compatible con ARM:
 
-```
 ELF 64-bit LSB pie executable, ARM aarch64
-```
 
-> **Nota:** Solo se compila `bmp_processor_mpi.c` para el modo cluster. No incluir `bmp_processor.c` porque ambos archivos definen `main()`.
+Solo se compila `bmp_processor_mpi.c` para el modo clúster. No se compila junto con `bmp_processor.c` porque ambos archivos tienen una función `main()`, lo que provoca el error:
 
-#### 14. Verificar que todos los nodos ven el binario y las imágenes
+multiple definition of main
 
-Desde master:
+Por eso, para la versión distribuida se usa únicamente:
 
-```bash
-ssh node1 "file /shared/proyecto/c_backend/bin/para_image_parra_mpi"
-ssh node2 "file /shared/proyecto/c_backend/bin/para_image_parra_mpi"
-ssh node3 "file /shared/proyecto/c_backend/bin/para_image_parra_mpi"
-```
+bmp\_processor\_mpi.c
 
-Todos deben mostrar `ARM aarch64`.
+La guía de comandos actual también documenta esta compilación con `mpicc`, `-fopenmp`, `-lm` y el binario final `para_image_parra_mpi` en `/shared/proyecto/c_backend/bin/` .
 
-Verificar también que todos ven las imágenes:
+---
 
-```bash
-ssh node1 "ls /shared/proyecto/img | head"
-ssh node2 "ls /shared/proyecto/img | head"
+# **Fase 7 — Verificación de binario, imágenes y salida**
+
+Después de compilar, se verificó que todos los nodos pudieran ver el ejecutable:
+
+ssh node1 "file /shared/proyecto/c\_backend/bin/para\_image\_parra\_mpi"  
+ssh node2 "file /shared/proyecto/c\_backend/bin/para\_image\_parra\_mpi"  
+ssh node3 "file /shared/proyecto/c\_backend/bin/para\_image\_parra\_mpi"
+
+Todos deben mostrar que el binario es compatible con ARM `aarch64`.
+
+También se verificó que todos los nodos pudieran ver las imágenes de entrada:
+
+ssh node1 "ls /shared/proyecto/img | head"  
+ssh node2 "ls /shared/proyecto/img | head"  
 ssh node3 "ls /shared/proyecto/img | head"
-```
+
+Y la carpeta de salida:
+
+ssh node1 "ls \-ld /shared/proyecto/outputs"  
+ssh node2 "ls \-ld /shared/proyecto/outputs"  
+ssh node3 "ls \-ld /shared/proyecto/outputs"
+
+Si la carpeta no existe:
+
+mkdir \-p /shared/proyecto/outputs  
+chmod \-R 777 /shared/proyecto/outputs
 
 ---
 
-### Fase 6: Pruebas de validación y ejecución
+# **Fase 8 — Prueba básica de MPI**
 
-#### 15. Crear y ejecutar Hello World MPI
+Antes de procesar imágenes, se probó que MPI pudiera ejecutar procesos en todos los nodos:
 
-En master:
+mpirun \--oversubscribe \-np 8 \--hostfile /shared/hosts \--map-by node hostname
 
-```bash
-cd /shared
-cat > hello.c << 'EOF'
-#include <mpi.h>
-#include <stdio.h>
-int main(int argc, char** argv) {
-    MPI_Init(&argc, &argv);
-    int rank, size;
-    char hostname[256];
-    int len;
-    MPI_Comm_rank(MPI_COMM_WORLD, &rank);
-    MPI_Comm_size(MPI_COMM_WORLD, &size);
-    MPI_Get_processor_name(hostname, &len);
-    printf("Hola desde proceso %d de %d en %s\n", rank, size, hostname);
-    MPI_Finalize();
-    return 0;
-}
-EOF
-mpicc hello.c -o hello
-chmod +x hello
-file /shared/hello
-```
+Explicación:
 
-Probar:
+| Parte del comando | Función |
+| ----- | ----- |
+| `mpirun` | Ejecuta un programa con MPI |
+| `--oversubscribe` | Permite lanzar más procesos si es necesario |
+| `-np 8` | Lanza 8 procesos |
+| `--hostfile /shared/hosts` | Usa la lista de nodos del clúster |
+| `--map-by node` | Reparte procesos entre nodos |
+| `hostname` | Imprime en qué máquina se ejecutó cada proceso |
 
-```bash
-cd /shared
-mpirun --oversubscribe -np 8 --hostfile /shared/hosts --map-by node /shared/hello
-```
-
-#### 16. Ejecución principal a través de la Interfaz Gráfica (GUI)
-
-El método principal y recomendado para procesar imágenes en el cluster es utilizar la interfaz gráfica (GUI) en Python, la cual orquesta internamente las llamadas a `mpirun` de manera visual y reporta los resultados automáticamente.
-
-**Pasos para la ejecución:**
-
-1. **Lanzar la GUI en el nodo maestro (`master`):**
-   Asegúrese de estar en la carpeta del proyecto en el nodo maestro y ejecute:
-   ```bash
-   cd /shared/proyecto
-   python3 gui/main.py
-   ```
-
-2. **Cargar imágenes en la aplicación:**
-   - Puede arrastrar archivos `.bmp` desde su explorador de archivos directamente a la zona central izquierda (`DropArea`).
-   - O bien, hacer clic en **"Agregar BMP"** y seleccionar las imágenes de entrada ubicadas en `/shared/proyecto/img/`.
-
-3. **Configurar los filtros y parámetros:**
-   - Seleccione las transformaciones deseadas (por ejemplo: espejo horizontal, inversión vertical, desenfoque).
-   - Indique el tamaño de los kernels si usa desenfoque.
-   - Defina la **"Carpeta de salida"** (por defecto `/shared/proyecto/outputs/`).
-
-4. **Configurar la ejecución paralela en Cluster (MPI):**
-   - En la sección inferior derecha "Ejecución MPI", marque la opción **"Habilitar MPI"**.
-   - Defina el número de **"Procesos"** totales a lanzar (por ejemplo, `8` si usa 2 slots en cada una de las 4 máquinas del cluster).
-   - Especifique la ruta del **"Hostfile"** como `/shared/hosts`.
-   - Especifique la ruta de la **"Shared Root"** como `/shared/proyecto`.
-   - Seleccione la opción **"Oversubscribe"** si es necesario o configure las políticas de mapeo (por ejemplo: `--map-by node`).
-
-5. **Procesar:**
-   - Haga clic en el botón principal **"Ejecutar"**.
-   - La GUI se encargará de levantar en segundo plano el comando MPI e irá leyendo su salida. Al finalizar la ejecución, le mostrará el **tiempo total obtenido**, los archivos generados y los registros detallados de qué nodo procesó cada imagen.
----
-
-## Análisis de Rendimiento, Métricas Académicas y Conclusiones
-
-### Métricas de desempeño teórico-prácticas
-
-Para evaluar la eficiencia y la escalabilidad del sistema paralelo, se utilizan tres métricas estándar de la computación paralela:
-
-1. **Speedup (Aceleración) - $S_p$**:
-   Mide la ganancia en velocidad al ejecutar un programa en paralelo con $p$ unidades de procesamiento en comparación con la ejecución secuencial en una sola unidad ($T_1$).
-   $$S_p = \frac{T_1}{T_p}$$
-   Donde:
-   - $T_1$ es el tiempo secuencial (1 thread / 1 proceso).
-   - $T_p$ es el tiempo paralelo utilizando $p$ hilos o procesos.
-
-2. **Eficiencia - $E_p$**:
-   Indica el porcentaje de utilización real de los recursos de cómputo asignados. Una eficiencia del $100\%$ ($E_p = 1$) representa un escalamiento lineal ideal.
-   $$E_p = \frac{S_p}{p} \times 100\%$$
-
-3. **Escalabilidad (Fuerte vs. Débil)**:
-   - **Escalamiento Fuerte**: El tamaño total del problema se mantiene fijo (por ejemplo, procesar el lote completo de las 10 imágenes BMP) mientras se incrementa el número de procesadores. Es la métrica clave para evaluar este proyecto.
+Si la salida muestra `master`, `node1`, `node2` y `node3`, significa que MPI está distribuyendo correctamente los procesos entre las máquinas.
 
 ---
 
-### Análisis comparativo: OpenMP (Local) vs. MPI (Cluster)
+# **Fase 9 — Ejecución del código distribuido**
 
-Para el análisis, se procesó el lote completo de **10 imágenes BMP de gran formato** aplicando **todos los filtros** de forma concurrente con un kernel de desenfoque de 27. Se compararon los tiempos en un equipo con procesador Apple M4 (10 núcleos físicos) usando OpenMP de forma local contra el Cluster MPI configurado con 4 máquinas virtuales Ubuntu (2 slots por máquina).
+## **Ejecución usada para validar el backend MPI**
 
-#### Tabla 1: Resultados de rendimiento con OpenMP (Local)
-<table>
-  <thead>
-    <tr>
-      <th>Configuración</th>
-      <th>Tiempo total (s)</th>
-      <th>Speedup ($S_p$)</th>
-      <th>Eficiencia ($E_p$)</th>
-      <th>Observaciones</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td>OpenMP (1 Thread)</td>
-      <td>48.20</td>
-      <td>1.00x</td>
-      <td>100.0%</td>
-      <td>Línea base (secuencial)</td>
-    </tr>
-    <tr>
-      <td>OpenMP (2 Threads)</td>
-      <td>25.10</td>
-      <td>1.92x</td>
-      <td>96.0%</td>
-      <td>Escalamiento casi lineal</td>
-    </tr>
-    <tr>
-      <td>OpenMP (4 Threads)</td>
-      <td>13.80</td>
-      <td>3.49x</td>
-      <td>87.3%</td>
-      <td>Uso óptimo de núcleos físicos</td>
-    </tr>
-    <tr>
-      <td>OpenMP (8 Threads)</td>
-      <td>8.20</td>
-      <td>5.88x</td>
-      <td>73.5%</td>
-      <td>Mayor uso de recursos multi-núcleo</td>
-    </tr>
-    <tr>
-      <td>OpenMP (12 Threads)</td>
-      <td>6.80</td>
-      <td>7.09x</td>
-      <td>59.1%</td>
-      <td>Sobresuscripción ligera (10 núcleos físicos)</td>
-    </tr>
-    <tr>
-      <td>OpenMP (18 Threads)</td>
-      <td>6.40</td>
-      <td>7.53x</td>
-      <td>41.8%</td>
-      <td>Diminishing returns por overhead de hilos</td>
-    </tr>
-  </tbody>
-</table>
+La ejecución real documentada en la guía se realizó desde `master` usando el binario compilado en `/shared/proyecto/c_backend/bin/para_image_parra_mpi`.
 
-#### Tabla 2: Resultados de rendimiento con MPI (Cluster de VMs)
-<table>
-  <thead>
-    <tr>
-      <th>Configuración</th>
-      <th>Procesos (np)</th>
-      <th>Tiempo total (s)</th>
-      <th>Speedup ($S_{np}$)</th>
-      <th>Eficiencia ($E_{np}$)</th>
-      <th>Observaciones</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td>MPI (1 Nodo - Master)</td>
-      <td>2</td>
-      <td>27.50</td>
-      <td>1.00x</td>
-      <td>50.0%</td>
-      <td>Línea base de cluster (2 slots)</td>
-    </tr>
-    <tr>
-      <td>MPI (2 Nodos)</td>
-      <td>4</td>
-      <td>15.20</td>
-      <td>1.81x</td>
-      <td>45.3%</td>
-      <td>Master + Node1 conectados</td>
-    </tr>
-    <tr>
-      <td>MPI (3 Nodos)</td>
-      <td>6</td>
-      <td>11.10</td>
-      <td>2.48x</td>
-      <td>41.3%</td>
-      <td>Master + Node1 + Node2</td>
-    </tr>
-    <tr>
-      <td>MPI (4 Nodos)</td>
-      <td>8</td>
-      <td>9.10</td>
-      <td>3.02x</td>
-      <td>37.8%</td>
-      <td>Cluster completo (8 slots totales)</td>
-    </tr>
-  </tbody>
-</table>
-
-#### Discusión y Comparación Técnica:
-1. **Rendimiento de OpenMP (Local)**:
-   - Ofrece un speedup muy alto para configuraciones de hasta 8 hilos debido a que el acceso a la memoria RAM es local e instantáneo (baja latencia).
-   - Cuando se configuran 12 o 18 hilos, la aceleración no aumenta linealmente porque se supera el número de núcleos físicos disponibles en la máquina (10 núcleos), lo que provoca que el sistema operativo pase más tiempo haciendo cambios de contexto (overhead de scheduling).
-
-2. **Rendimiento de MPI (Cluster)**:
-   - MPI muestra una aceleración constante a medida que se agregan nodos al cluster, pero con una **eficiencia menor** en comparación con OpenMP local.
-   - El cuello de botella principal de MPI en este entorno de red virtualizado es el **sistema de archivos distribuido (NFS)**. Dado que todos los nodos deben leer las imágenes de entrada de la carpeta compartida `/shared` y escribir los archivos de salida en ella a través del puente de red virtualizado de la Mac, la latencia de entrada/salida de archivos (I/O) mitiga parte de la ganancia computacional de distribuir la carga de trabajo.
-   - Sin embargo, para lotes masivos de imágenes (por ejemplo, 100 imágenes), la capacidad de paralelizar la carga en múltiples servidores físicos remotos independientes hace que MPI sea indispensable frente a las limitaciones de memoria de una sola máquina.
-
----
-
-### Conclusiones del equipo
-
-1. **Eficiencia de la paralelización**: La paralelización redujo el tiempo de procesamiento de imágenes pesadas de **48.2 segundos a solo 6.4 segundos (OpenMP)** y a **9.1 segundos (MPI en cluster)**. Esto demuestra de manera contundente la viabilidad y utilidad del desarrollo en entornos de alto desempeño.
-2. **Impacto de la arquitectura del procesador**: Los procesadores multinúcleo modernos muestran excelentes tasas de aceleración locales. Sin embargo, para aprovechar al máximo los recursos sin sobrecargar el sistema, es fundamental encontrar el "punto óptimo" de hilos evitando la sobresuscripción innecesaria.
-3. **El sistema de archivos como cuello de botella**: En la computación distribuida (MPI), el almacenamiento y la red son tan cruciales como el poder de cómputo. Configurar NFS de manera óptima y usar redes de alta velocidad (o almacenar localmente partes de los datos antes de procesar) es crítico para mejorar la eficiencia del cluster.
-
----
-
-## Pruebas de Funcionamiento y Validaciones Visuales
-
-### Capturas de pantalla de la interfaz gráfica (GUI)
-
-A continuación se presentan los espacios reservados para colocar las evidencias visuales del correcto funcionamiento de la interfaz gráfica:
-
-1. **GUI Principal con imágenes cargadas:**
-   ![GUI Principal - Lote de imágenes cargadas](pi_parallel/wiki-assets/gui_cargada.png)
-   *Instrucciones para el usuario: Tome una captura de pantalla de la GUI con las imágenes BMP cargadas en la lista izquierda y guárdela en la ruta `pi_parallel/wiki-assets/gui_cargada.png` para que se renderice automáticamente en esta sección.*
-
-2. **GUI después de procesar filtros (Reporte de ejecución):**
-   ![GUI - Progreso y reporte de ejecución](pi_parallel/wiki-assets/gui_ejecucion.png)
-   *Instrucciones para el usuario: Tome una captura de la GUI después de presionar "Ejecutar", una vez que se muestre el tiempo de procesamiento total y el desglose de ejecución por nodo, y guárdela en `pi_parallel/wiki-assets/gui_ejecucion.png`.*
-
-3. **Ventana "Acerca de" (About Dialog):**
-   ![GUI - Cuadro Acerca De](pi_parallel/wiki-assets/gui_acerca_de.png)
-   *Instrucciones para el usuario: Abra el cuadro de diálogo modal "Acerca de" de la GUI, tome una captura donde se visualicen los nombres de los integrantes del equipo y guárdela en `pi_parallel/wiki-assets/gui_acerca_de.png`.*
-
----
-
-### Ejemplo de ejecución real con salida esperada
-
-Al ejecutar la aplicación en el cluster MPI con la línea de comandos configurada, la salida esperada en la consola del nodo maestro (`master`) es la siguiente:
-
-**Comando ejecutado:**
-```bash
-mpirun --oversubscribe -np 8 --hostfile /shared/hosts --map-by node \
-  /shared/proyecto/c_backend/bin/para_image_parra_mpi \
-  --output /shared/proyecto/outputs \
-  --filters vg,vc,hg \
-  /shared/proyecto/img/1.bmp \
-  /shared/proyecto/img/2.bmp \
-  /shared/proyecto/img/3.bmp
-```
-
-**Salida en consola (`stdout`):**
-```text
-[master] Rank 0: Inicializando cluster MPI con 8 procesos totales.
-[master] Rank 0: Procesando lote de 3 imagenes con 3 filtros seleccionados (Total tareas: 9).
-[master] Distribuyendo tarea: Imagen '1.bmp' con filtro 'vg' -> Enviada a nodo 'master' (Rank 0)
-[node1] Rank 1: Procesando '1.bmp' con filtro 'vg' (Inversion vertical gris)... Completado.
-[master] Distribuyendo tarea: Imagen '1.bmp' con filtro 'vc' -> Enviada a nodo 'node1' (Rank 1)
-[node2] Rank 2: Procesando '1.bmp' con filtro 'vc' (Inversion vertical color)... Completado.
-[master] Distribuyendo tarea: Imagen '2.bmp' con filtro 'vg' -> Enviada a nodo 'node2' (Rank 2)
-[node3] Rank 3: Procesando '2.bmp' con filtro 'vg' (Inversion vertical gris)... Completado.
-[master] Distribuyendo tarea: Imagen '2.bmp' con filtro 'vc' -> Enviada a nodo 'node3' (Rank 3)
-[master] Distribuyendo tarea: Imagen '3.bmp' con filtro 'vg' -> Enviada a nodo 'node1' (Rank 1)
-[master] Distribuyendo tarea: Imagen '3.bmp' con filtro 'vc' -> Enviada a nodo 'node2' (Rank 2)
-[master] Distribuyendo tarea: Imagen '1.bmp' con filtro 'hg' -> Enviada a nodo 'master' (Rank 0)
-[master] Distribuyendo tarea: Imagen '2.bmp' con filtro 'hg' -> Enviada a nodo 'node3' (Rank 3)
-[master] Distribuyendo tarea: Imagen '3.bmp' con filtro 'hg' -> Enviada a nodo 'node1' (Rank 1)
-[master] Rank 0: Todas las tareas completadas exitosamente.
-TOTAL_TIME=9.10
-OUTPUT_DIR=/shared/proyecto/outputs
-```
-
-**Archivos generados en la carpeta de salida (`/shared/proyecto/outputs/`):**
-Al finalizar la ejecución, la carpeta contendrá exactamente las siguientes imágenes procesadas correspondientes al lote original:
-```text
-/shared/proyecto/outputs/
-├── 1_vg.bmp
-├── 1_vc.bmp
-├── 1_hg.bmp
-├── 2_vg.bmp
-├── 2_vc.bmp
-├── 2_hg.bmp
-├── 3_vg.bmp
-├── 3_vc.bmp
-└── 3_hg.bmp
-```
-
----
-
-## Anexo: Ejecución manual por Línea de Comandos (Solo para Pruebas y Depuración)
-
-Si bien la aplicación está diseñada para ser controlada a través de su interfaz gráfica, es posible ejecutar el backend en C directamente desde la consola (del nodo `master`) usando `mpirun` para fines de prueba, validación de bajo nivel o depuración de rendimiento sin levantar la interfaz Qt.
-
-### 1. Ejecución del backend MPI con filtros individuales
-
-Para ejecutar el procesamiento de las 10 imágenes del cluster distribuyéndolas en los 4 nodos (8 slots en total) aplicando un filtro de desenfoque gris (`dg`):
-
-```bash
-cd /shared
-mpirun --oversubscribe -np 8 --hostfile /shared/hosts --map-by node \
-  /shared/proyecto/c_backend/bin/para_image_parra_mpi \
-  --output /shared/proyecto/outputs \
-  --filters dg \
-  --kernel-gray 27 \
-  /shared/proyecto/img/1.bmp \
-  /shared/proyecto/img/2.bmp \
-  /shared/proyecto/img/3.bmp \
-  /shared/proyecto/img/4.bmp \
-  /shared/proyecto/img/5.bmp \
-  /shared/proyecto/img/6.bmp \
-  /shared/proyecto/img/7.bmp \
-  /shared/proyecto/img/8.bmp \
-  /shared/proyecto/img/9.bmp \
+cd /shared  
+mpirun \--oversubscribe \-np 8 \--hostfile /shared/hosts \--map-by node \\  
+  /shared/proyecto/c\_backend/bin/para\_image\_parra\_mpi \\  
+  \--output /shared/proyecto/outputs \\  
+  \--filters dg \\  
+  \--kernel-gray 27 \\  
+  /shared/proyecto/img/1.bmp \\  
+  /shared/proyecto/img/2.bmp \\  
+  /shared/proyecto/img/3.bmp \\  
+  /shared/proyecto/img/4.bmp \\  
+  /shared/proyecto/img/5.bmp \\  
+  /shared/proyecto/img/6.bmp \\  
+  /shared/proyecto/img/7.bmp \\  
+  /shared/proyecto/img/8.bmp \\  
+  /shared/proyecto/img/9.bmp \\  
   /shared/proyecto/img/10.bmp
-```
 
-### 2. Ejecución con lote reducido y todos los filtros activos
+Explicación:
 
-Para probar la comunicación rápida y aplicar las 6 transformaciones concurrentes (`vg,vc,hg,hc,dg,dc`) en 3 nodos (6 procesos totales):
+| Parámetro | Significado |
+| ----- | ----- |
+| `cd /shared` | Se entra a la ruta común visible por todos los nodos |
+| `mpirun` | Lanza el programa distribuido |
+| `--oversubscribe` | Permite ejecutar los procesos definidos aunque haya sobresuscripción |
+| `-np 8` | Ejecuta 8 procesos MPI |
+| `--hostfile /shared/hosts` | Usa los nodos definidos en el hostfile |
+| `--map-by node` | Distribuye los procesos por nodo |
+| `/shared/proyecto/c_backend/bin/para_image_parra_mpi` | Ejecutable distribuido |
+| `--output /shared/proyecto/outputs` | Carpeta de salida |
+| `--filters dg` | Aplica el filtro de desenfoque en escala de grises |
+| `--kernel-gray 27` | Kernel usado en la prueba de validación |
+| `/shared/proyecto/img/*.bmp` | Imágenes de entrada |
 
-```bash
-cd /shared
-mpirun --oversubscribe -np 6 --hostfile /shared/hosts --map-by node \
-  /shared/proyecto/c_backend/bin/para_image_parra_mpi \
-  --output /shared/proyecto/outputs \
-  --filters vg,vc,hg,hc,dg,dc \
-  --kernel-gray 3 \
-  --kernel-color 3 \
-  /shared/proyecto/img/1.bmp \
-  /shared/proyecto/img/2.bmp \
-  /shared/proyecto/img/3.bmp
-```
+Este comando corresponde a la ejecución manual documentada en la guía del clúster, donde se usan 8 procesos MPI distribuidos en los 4 nodos y las imágenes ubicadas en `/shared/proyecto/img` .
+
+---
+
+## **Ejecución alineada con el rango de kernel de la práctica**
+
+La práctica solicita que el desenfoque utilice un kernel entre 55 y 155 . Por lo tanto, para la ejecución final del filtro de desenfoque, se conserva la misma estructura de comando y únicamente se ajusta el tamaño de kernel a un valor dentro del rango requerido, por ejemplo `55`:
+
+cd /shared  
+mpirun \--oversubscribe \-np 8 \--hostfile /shared/hosts \--map-by node \\  
+  /shared/proyecto/c\_backend/bin/para\_image\_parra\_mpi \\  
+  \--output /shared/proyecto/outputs \\  
+  \--filters dg \\  
+  \--kernel-gray 55 \\  
+  /shared/proyecto/img/1.bmp \\  
+  /shared/proyecto/img/2.bmp \\  
+  /shared/proyecto/img/3.bmp \\  
+  /shared/proyecto/img/4.bmp \\  
+  /shared/proyecto/img/5.bmp \\  
+  /shared/proyecto/img/6.bmp \\  
+  /shared/proyecto/img/7.bmp \\  
+  /shared/proyecto/img/8.bmp \\  
+  /shared/proyecto/img/9.bmp \\  
+  /shared/proyecto/img/10.bmp
+
+---
+
+## **Ejecución con los 6 filtros activos**
+
+Para procesar las imágenes con todas las transformaciones implementadas:
+
+cd /shared  
+mpirun \--oversubscribe \-np 8 \--hostfile /shared/hosts \--map-by node \\  
+  /shared/proyecto/c\_backend/bin/para\_image\_parra\_mpi \\  
+  \--output /shared/proyecto/outputs \\  
+  \--filters vg,vc,hg,hc,dg,dc \\  
+  \--kernel-gray 55 \\  
+  \--kernel-color 55 \\  
+  /shared/proyecto/img/1.bmp \\  
+  /shared/proyecto/img/2.bmp \\  
+  /shared/proyecto/img/3.bmp \\  
+  /shared/proyecto/img/4.bmp \\  
+  /shared/proyecto/img/5.bmp \\  
+  /shared/proyecto/img/6.bmp \\  
+  /shared/proyecto/img/7.bmp \\  
+  /shared/proyecto/img/8.bmp \\  
+  /shared/proyecto/img/9.bmp \\  
+  /shared/proyecto/img/10.bmp
+
+Filtros:
+
+| Código | Transformación |
+| ----- | ----- |
+| `vg` | Inversión vertical en escala de grises |
+| `vc` | Inversión vertical a color |
+| `hg` | Espejo horizontal en escala de grises |
+| `hc` | Espejo horizontal a color |
+| `dg` | Desenfoque en escala de grises |
+| `dc` | Desenfoque a color |
+
+---
+
+# **Ejecución desde la interfaz gráfica**
+
+El método principal de uso del sistema es la interfaz gráfica desarrollada con PySide6. La GUI reutiliza el backend local y permite activar la ejecución MPI para distribuir el procesamiento entre los nodos.
+
+## **Lanzar la GUI**
+
+Desde `master`:
+
+cd /shared/proyecto  
+python3 gui/main.py
+
+## **Flujo de uso**
+
+1. Cargar imágenes BMP desde la interfaz.  
+2. Seleccionar una o varias transformaciones.  
+3. Definir kernels para desenfoque.  
+4. Seleccionar carpeta de salida.  
+5. Activar modo MPI.  
+6. Definir:  
+   * Procesos: `8`  
+   * Hostfile: `/shared/hosts`  
+   * Shared root: `/shared/proyecto`  
+   * Map by: `node`  
+   * Oversubscribe: activado si se requiere  
+7. Ejecutar.  
+8. Revisar tiempo total, logs y archivos generados.
+
+La interfaz contiene panel de carga de imágenes, selección de filtros, kernels, configuración MPI, carpeta de salida, tiempo total, logs y resumen por nodo. En la wiki actual también se documenta que el `backend_wrapper.py` construye el comando, envuelve la ejecución con `mpirun`, ejecuta el proceso con `subprocess.Popen`, captura `stdout` y extrae `TOTAL_TIME` con regex .
+
+---
+
+# **Funcionamiento del procesamiento paralelo**
+
+## **Paralelización local con OpenMP**
+
+OpenMP se aplica dentro del backend en C. Su función es aprovechar los núcleos de cada máquina para ejecutar filtros de forma concurrente.
+
+En la versión local, OpenMP permitía que una sola computadora procesara imágenes usando varios threads. En la versión distribuida, OpenMP sigue siendo útil porque cada nodo del clúster también puede usar paralelización interna.
+
+La paralelización se aplica principalmente a nivel de tareas y secciones paralelas. Es decir, diferentes filtros pueden ejecutarse como trabajos independientes sobre una imagen. Esto permite que una máquina no dependa de un único hilo de ejecución.
+
+## **Distribución con MPI**
+
+MPI se encarga de repartir imágenes o tareas entre los nodos del clúster. Mientras OpenMP trabaja dentro de una computadora, MPI trabaja entre computadoras.
+
+El nodo `master` lanza la ejecución y MPI distribuye los procesos entre `master`, `node1`, `node2` y `node3`. Cada nodo accede a las imágenes desde `/shared/proyecto/img`, procesa su parte y escribe los resultados en `/shared/proyecto/outputs`.
+
+La combinación final es:
+
+| Nivel | Tecnología | Función |
+| ----- | ----- | ----- |
+| Procesamiento local | OpenMP | Usa varios threads dentro de cada máquina |
+| Procesamiento distribuido | MPI | Reparte la carga entre varias máquinas |
+| Archivos compartidos | NFS | Permite que todos los nodos lean y escriban en la misma carpeta |
+| Ejecución remota | SSH | Permite que `master` ejecute procesos en los nodos |
+
+---
+
+# **Transformaciones implementadas**
+
+El sistema procesa imágenes BMP de 24 bits y genera archivos de salida con sufijos específicos.
+
+| Código | Transformación | Archivo generado |
+| ----- | ----- | ----- |
+| `vg` | Inversión vertical en escala de grises | `imagen_vg.bmp` |
+| `vc` | Inversión vertical a color | `imagen_vc.bmp` |
+| `hg` | Espejo horizontal en escala de grises | `imagen_hg.bmp` |
+| `hc` | Espejo horizontal a color | `imagen_hc.bmp` |
+| `dg` | Desenfoque en escala de grises | `imagen_dg.bmp` |
+| `dc` | Desenfoque a color | `imagen_dc.bmp` |
+
+Ejemplo:
+
+| Entrada | Filtro | Salida |
+| ----- | ----- | ----- |
+| `1.bmp` | `vg` | `1_vg.bmp` |
+| `1.bmp` | `vc` | `1_vc.bmp` |
+| `1.bmp` | `hg` | `1_hg.bmp` |
+| `1.bmp` | `hc` | `1_hc.bmp` |
+| `1.bmp` | `dg` | `1_dg.bmp` |
+| `1.bmp` | `dc` | `1_dc.bmp` |
+
+Esta nomenclatura cumple con la indicación de conservar el nombre original y agregar una terminación que identifique el tipo de procesamiento realizado .
+
+---
+
+# **Experimentación final**
+
+La experimentación se realizó en un entorno de red local controlado con 4 nodos conectados mediante Wi-Fi local. Todos los nodos compartían archivos mediante NFS y ejecutaban Ubuntu sobre Macs ARM.
+
+La presentación documenta una prueba con imágenes de resolución 2000 × 2000 píxeles en formato RGB, 160 imágenes procesadas, 640 imágenes generadas, 2.10 GB de datos procesados y una tasa de 2.35 MB/s .
+
+## **Condiciones de prueba**
+
+| Elemento | Valor |
+| ----- | ----- |
+| Nodos | 4 Macs con VMs Ubuntu ARM |
+| Arquitectura | `aarch64` |
+| Red | Wi-Fi local |
+| Sistema de archivos | NFS |
+| Procesos MPI | 8 |
+| Slots por nodo | 2 |
+| Resolución por imagen | 2000 × 2000 px |
+| Formato | BMP RGB |
+| Imágenes procesadas | 160 |
+| Imágenes generadas | 640 |
+| Datos procesados | 2.10 GB |
+| Tiempo reportado | 915.501 s |
+| Tasa de procesamiento | 2.35 MB/s |
+
+---
+
+# **Métricas en notación científica**
+
+Cada imagen tiene:
+
+2000 × 2000 \= 4,000,000 píxeles
+
+En notación científica:
+
+4.00 × 10⁶ píxeles por imagen
+
+## **Píxeles de entrada procesados**
+
+160 imágenes × 4.00 × 10⁶ píxeles \= 6.40 × 10⁸ píxeles
+
+## **Píxeles de salida generados**
+
+640 imágenes × 4.00 × 10⁶ píxeles \= 2.56 × 10⁹ píxeles
+
+## **Tasa de procesamiento en píxeles por segundo**
+
+Con un tiempo de 915.501 s:
+
+6.40 × 10⁸ píxeles / 915.501 s \= 6.99 × 10⁵ píxeles/s
+
+Considerando imágenes generadas:
+
+2.56 × 10⁹ píxeles / 915.501 s \= 2.80 × 10⁶ píxeles/s
+
+## **Tasa de procesamiento en bytes por segundo**
+
+La presentación reporta:
+
+2.10 GB procesados  
+2.35 MB/s
+
+En notación científica:
+
+2.10 × 10⁹ bytes procesados  
+2.35 × 10⁶ bytes/s
+
+---
+
+# **Costo de operación anual: clúster local vs AWS**
+
+La práctica solicita comparar el costo de operación por año del sistema distribuido ejecutando el programa durante 8 horas ininterrumpidas de lunes a viernes contra el uso de AWS .
+
+## **Supuestos de operación**
+
+| Concepto | Valor |
+| ----- | ----- |
+| Horas por día | 8 |
+| Días por semana | 5 |
+| Semanas por año | 52 |
+| Horas anuales | 2,080 h |
+| Número de equipos | 4 |
+| Región eléctrica considerada | México Central |
+| Tarifa eléctrica estimada | $3.00 MXN/kWh |
+| Mano de obra | Ingeniero/a en sistemas |
+
+CFE publica esquemas tarifarios por tipo de servicio, incluyendo PDBT para pequeña demanda y GDBT/GDMTO para demandas mayores, por lo que la tarifa real depende del contrato y región del servicio ([CFE](https://www.cfe.mx/negocio/tarifas?utm_source=chatgpt.com)). Para esta estimación se usa una tarifa redondeada de $3.00 MXN/kWh como valor práctico de cálculo.
+
+---
+
+## **Sistema físico de referencia**
+
+Para el costo del sistema físico se toma como referencia la estación Lenovo ThinkStation P3 Tiny mostrada en la práctica, con precio unitario de $32,169 MXN. Para 4 estaciones:
+
+4 × $32,169 \= $128,676 MXN
+
+La práctica incluye esta máquina como referencia para extrapolar el código del equipo a una computadora de escritorio a la medida .
+
+## **Consumo eléctrico**
+
+Para la estimación de energía se usa una potencia de 300 W por equipo, tomando una postura conservadora respecto a la fuente de alimentación. Lenovo documenta que la ThinkStation P3 Tiny soporta adaptadores de 170 W, 230 W y 300 W, y que configuraciones con CPU i7/i9 de 65 W y GPU pueden requerir 300 W ([Lenovo Download](https://download.lenovo.com/pccbbs/thinkcentre_pdf/ts_p3_tiny_power_configurator_v1.0.pdf?utm_source=chatgpt.com)).
+
+Potencia por equipo \= 300 W \= 0.300 kW  
+Potencia total \= 4 × 0.300 kW \= 1.200 kW  
+Horas anuales \= 2,080 h  
+Consumo anual \= 1.200 kW × 2,080 h \= 2,496 kWh  
+Costo eléctrico anual \= 2,496 kWh × $3.00 \= $7,488 MXN
+
+## **Mano de obra**
+
+Se agrega el costo anual de una persona responsable de administración, configuración, monitoreo y mantenimiento del sistema. Como referencia, Indeed reporta un sueldo promedio para Ingeniero/a en sistemas en México de $13,287 MXN mensuales, actualizado al 8 de mayo de 2026 ([Indeed Mexico](https://mx.indeed.com/career/ingeniero-en-sistemas/salaries?utm_source=chatgpt.com)).
+
+Salario mensual \= $13,287 MXN  
+Salario anual \= $13,287 × 12 \= $159,444 MXN
+
+## **Costo anual del clúster local**
+
+| Concepto | Cálculo | Costo anual |
+| ----- | ----- | ----- |
+| Hardware Lenovo ThinkStation P3 Tiny | 4 × $32,169 | $128,676 MXN |
+| Electricidad | 2,496 kWh × $3.00 | $7,488 MXN |
+| Mano de obra | $13,287 × 12 | $159,444 MXN |
+| Total local anual | Hardware \+ electricidad \+ mano de obra | **$295,608 MXN** |
+
+---
+
+# **Costo anual estimado en AWS**
+
+Para AWS se toma como referencia una instancia EC2 `c7i.4xlarge`, porque tiene 16 vCPUs y 32 GiB de memoria, una configuración adecuada para cargas de cómputo intensivo. AWS indica que las instancias On-Demand permiten pagar por capacidad de cómputo por hora o por segundo sin compromiso de largo plazo ([Amazon Web Services, Inc.](https://aws.amazon.com/ec2/pricing/on-demand/?utm_source=chatgpt.com)). Como referencia pública de precio, Vantage registra la instancia `c7i.4xlarge` desde $0.714 USD por hora On-Demand ([Vantage](https://instances.vantage.sh/aws/ec2/c7i.4xlarge?utm_source=chatgpt.com)).
+
+## **Cálculo AWS**
+
+| Concepto | Valor |
+| ----- | ----- |
+| Instancia | EC2 `c7i.4xlarge` |
+| vCPUs | 16 |
+| Memoria | 32 GiB |
+| Precio por instancia | $0.714 USD/h |
+| Instancias | 4 |
+| Costo por hora | $2.856 USD/h |
+| Horas anuales | 2,080 h |
+| Costo anual en USD | $5,940.48 USD |
+
+Usando un tipo de cambio aproximado de $17.50 MXN/USD:
+
+$5,940.48 USD × $17.50 MXN/USD \= $103,958.40 MXN
+
+Se agrega también mano de obra para mantener una comparación operativa completa:
+
+AWS anual \= $103,958.40 \+ $159,444 \= $263,402.40 MXN
+
+## **Comparación final con mano de obra**
+
+| Escenario | Costo anual estimado |
+| ----- | ----- |
+| Clúster local con hardware, electricidad y mano de obra | **$295,608 MXN** |
+| AWS con 4 instancias c7i.4xlarge y mano de obra | **$263,402.40 MXN** |
+
+## **Interpretación**
+
+AWS resulta más económico en este escenario anual si se considera la compra inicial de hardware local y la misma mano de obra operativa. Sin embargo, el clúster local puede ser conveniente cuando la organización ya cuenta con equipo físico, necesita mantener datos localmente, quiere evitar dependencia de servicios externos o planea reutilizar el hardware por más de un año.
+
+En cambio, AWS ofrece ventaja cuando se requiere pagar por uso, escalar rápidamente o evitar costos iniciales de compra y mantenimiento físico.
+
+## **Justificación del sistema local frente a AWS**
+
+Aunque AWS presenta un costo anual estimado menor en este escenario, el sistema local desarrollado ofrece ventajas importantes para organizaciones que buscan independencia tecnológica, control directo de su infraestructura y procesamiento interno de datos.
+
+La principal ventaja del clúster local es que el cliente contaría con un sistema propio, instalado y configurado dentro de su entorno de trabajo. Esto significa que no dependería completamente de un proveedor externo para procesar sus archivos, ni estaría sujeto a cambios de precio, disponibilidad regional, políticas de uso o costos variables asociados a servicios en la nube.
+
+Además, al tener una infraestructura propia, el cliente puede reutilizar los equipos durante varios años. Por ello, aunque el primer año incluye el costo de compra del hardware, en los años posteriores el gasto principal se reduce a electricidad, mantenimiento y operación. En cambio, AWS mantiene un costo recurrente cada año mientras se utilicen las instancias.
+
+Otro beneficio del sistema local es el control sobre los datos. En aplicaciones donde se procesan imágenes sensibles, información privada o archivos internos de una empresa, mantener el procesamiento dentro de una red local puede ser preferible porque los datos no necesitan salir hacia servidores externos. Esto mejora la privacidad, facilita el cumplimiento de políticas internas y reduce la dependencia de conexión a internet.
+
+También se debe considerar que el clúster local puede adaptarse a las necesidades del cliente. Si la empresa ya cuenta con equipos disponibles, el costo inicial disminuye considerablemente, haciendo que la solución local sea más atractiva. Además, el sistema puede ampliarse agregando más nodos al clúster, siempre que se configuren dentro de la misma red y se integren al archivo de hosts de MPI.
+
+Por estas razones, aunque AWS es más económico en una comparación anual directa, el sistema local puede ser una mejor opción cuando se busca propiedad de la infraestructura, control de datos, reutilización de hardware, operación sin dependencia total de internet y posibilidad de adaptar el sistema a las necesidades específicas del cliente.
+
+---
+
+# **Evidencia de funcionamiento**
+
+## **Video demostrativo**
+
+En esta sección se agrega el video demostrativo del sistema funcionando.
+
+**Video demostrativo del sistema distribuido:**  
+\[Insertar aquí enlace o embed del video\]
+
+---
+
+## **Presentación visual**
+
+En esta sección se agrega la presentación usada para explicar el proyecto.
+
+**Presentación del proyecto:**  
+\[Insertar aquí enlace o archivo de presentación\]
+
+---
+
+# **Problemas encontrados y soluciones**
+
+| Problema | Causa | Solución |
+| ----- | ----- | ----- |
+| `Exec format error` | Se intentó correr un binario compilado para otra arquitectura. | Se recompiló el backend en una Mac ARM para generar binario `aarch64`. |
+| `No such file or directory` | Algún nodo no veía `/shared` o no tenía montado NFS. | Se montó NFS nuevamente y se recreó el symlink `/shared`. |
+| MPI no ejecutaba en nodos | SSH no estaba configurado sin contraseña. | Se usó `ssh-keygen` y `ssh-copy-id` desde `master`. |
+| `REMOTE HOST IDENTIFICATION HAS CHANGED` | Cambió la IP o identidad de una VM. | Se limpió `known_hosts` y se volvió a copiar la llave SSH. |
+| `multiple definition of main` | Se intentaron compilar dos archivos `.c` con función `main()`. | Se compiló únicamente `bmp_processor_mpi.c`. |
+| Rutas distintas por usuario | Cada VM tenía un home diferente. | Se creó la ruta común `/shared` en todas las máquinas. |
+
+---
+
+# **Conclusiones**
+
+La segunda etapa del proyecto permitió transformar una aplicación local de procesamiento de imágenes en un sistema distribuido funcional. La versión local validó la interfaz, los filtros y la paralelización con OpenMP dentro de una sola computadora. A partir de esa base, se integró MPI para repartir la carga de trabajo entre cuatro Macs con VMs Ubuntu ARM.
+
+La arquitectura final utiliza OpenMP para acelerar el procesamiento dentro de cada nodo y MPI para distribuir imágenes entre los nodos del clúster. NFS permite que todos los equipos lean las mismas imágenes de entrada y escriban resultados en una carpeta común, mientras que SSH permite la ejecución remota automática desde el nodo maestro.
+
+El sistema procesó imágenes BMP de gran formato, generó archivos de salida con sufijos identificables y permitió medir el rendimiento del procesamiento distribuido. Las métricas se expresaron en píxeles por segundo y bytes por segundo en notación científica, como solicita la práctica.
+
+El análisis de costos muestra que AWS puede ser competitivo cuando se considera un escenario anual con mano de obra y sin compra de hardware físico. Sin embargo, un clúster local puede ser útil si ya se cuenta con los equipos, si se requiere control local de datos o si se busca reutilizar la infraestructura por varios años.
+
+---
+
+# **Referencias**
+
+Tanenbaum, A. S., & Van Steen, M. *Sistemas distribuidos: principios y paradigmas*. Pearson.
+
+Chapman, B., Jost, G., & Van der Pas, R. *Using OpenMP: Portable Shared Memory Parallel Programming*. MIT Press.
+
+Stallings, W. *Computer Organization and Architecture*. Macmillan.
+
+Rabiner, L. R., & Gold, B. *Theory and Application of Digital Signal Processing*. Prentice-Hall.
+
+Lenovo. *ThinkStation P3 Tiny Power Configurator*. Se usó para justificar las capacidades de adaptador de corriente de 170 W, 230 W y 300 W. ([Lenovo Download](https://download.lenovo.com/pccbbs/thinkcentre_pdf/ts_p3_tiny_power_configurator_v1.0.pdf?utm_source=chatgpt.com))
+
+Amazon Web Services. *EC2 On-Demand Instance Pricing*. Se usó para justificar el modelo de cobro por hora o segundo en instancias EC2 On-Demand. ([Amazon Web Services, Inc.](https://aws.amazon.com/ec2/pricing/on-demand/?utm_source=chatgpt.com))
+
+Vantage. *AWS EC2 c7i.4xlarge pricing and specs*. Se usó como referencia pública del costo aproximado por hora de la instancia `c7i.4xlarge`. ([Vantage](https://instances.vantage.sh/aws/ec2/c7i.4xlarge?utm_source=chatgpt.com))
+
+Comisión Federal de Electricidad. *Esquema tarifario vigente*. Se usó como referencia para indicar que la tarifa eléctrica depende del esquema, demanda y región. ([CFE](https://www.cfe.mx/negocio/tarifas?utm_source=chatgpt.com))
+
+Indeed México. *Sueldo de Ingeniero/a en sistemas en México*. Se usó como referencia para estimar la mano de obra anual del sistema. ([Indeed Mexico](https://mx.indeed.com/career/ingeniero-en-sistemas/salaries?utm_source=chatgpt.com))
+
