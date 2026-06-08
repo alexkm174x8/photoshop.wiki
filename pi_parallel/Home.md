@@ -1943,7 +1943,7 @@ Esta nomenclatura cumple con la indicación de conservar el nombre original y ag
 
 # **Experimentación final**
 
-La experimentación se realizó en un entorno de red local controlado con 4 nodos conectados mediante Wi-Fi local. Todos los nodos compartían archivos mediante NFS y ejecutaban Ubuntu sobre Macs ARM.
+La experimentación se realizó en un entorno de red local controlado con 4 nodos conectados mediante una red LAN cableada usando un switch Ethernet. Todos los nodos compartían archivos mediante NFS y ejecutaban Ubuntu sobre Macs ARM.
 
 La presentación documenta una prueba con imágenes de resolución 2000 × 2000 píxeles en formato RGB, 160 imágenes procesadas, 640 imágenes generadas, 2.10 GB de datos procesados y una tasa de 2.35 MB/s .
 
@@ -1953,7 +1953,7 @@ La presentación documenta una prueba con imágenes de resolución 2000 × 2000 
 | ----- | ----- |
 | Nodos | 4 Macs con VMs Ubuntu ARM |
 | Arquitectura | `aarch64` |
-| Red | Wi-Fi local |
+| Red | red LAN cableada mediante switch Ethernet |
 | Sistema de archivos | NFS |
 | Procesos MPI | 8 |
 | Slots por nodo | 2 |
